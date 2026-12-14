@@ -63,7 +63,7 @@ The GitHub Actions workflow runs backend and planner tests, production build, de
 - `frontend/src/PlanCanvas.jsx` and `DrawingScene.jsx`: interactive canvas and shared SVG drawing scene used by exports.
 - `frontend/src/Editor.jsx`, `PlannerPanels.jsx`, and `ProjectHome.jsx`: editing workspace, inspectors, project library, and dialogs.
 - `backend/server.js`: loopback legacy layout API for importing older saved layouts.
-- `PLANORA_REBUILD_PLAN.md`: project review, feature counts, UI specification, implementation record, and remaining release checks.
+- `PLANORA_PROJECT_GUIDE.md`: product overview, implemented features, architecture, data flow, storage, API, and development commands.
 - `docs/planora-editor-expected.png`: browser-captured desktop workspace after the UI changes.
 - `docs/planora-mobile-expected.png`: browser-captured phone layout.
 - `docs/planora-editor-concept-blue.png`: the expected visual direction using Planora's original color palette.

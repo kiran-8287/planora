@@ -186,7 +186,6 @@ The production service worker caches the app shell and built assets after a succ
 │   └── package.json
 ├── scripts/start-dev.js          Detect/reuse or start local Planora services
 ├── .github/workflows/deploy.yml  CI checks and static frontend deployment
-├── PLANORA_REBUILD_PLAN.md       Product/UI review and implementation plan
 ├── PLANORA_PROJECT_GUIDE.md      This guide
 └── package.json                 Root developer commands
 ```
@@ -300,5 +299,4 @@ Static deployment serves the compiled frontend. It does not provide account serv
 ## 11. Further project documentation
 
 - [README.md](README.md) — short install, feature, and check summary.
-- [PLANORA_REBUILD_PLAN.md](PLANORA_REBUILD_PLAN.md) — UI/product audit and implementation plan.
 - [`docs/`](docs/) — expected UI captures and design references for the home page, editor, and mobile layouts.
