@@ -57,10 +57,25 @@ test('create a measured room, place furniture, save, and reopen it', async ({ pa
   }
   expect(errors).toEqual([]);
   if (!mobile) await page.screenshot({ path: fileURLToPath(new URL('../../docs/planora-editor-expected.png', import.meta.url)) });
+  await page.getByRole('button', { name: 'Planora projects' }).click();
+  await expect(page.getByRole('button', { name: 'Browser check', exact: true })).toBeVisible();
+  await expect(page.locator('.project-preview-drawing')).toBeVisible();
+  const projectSearch = page.getByRole('searchbox', { name: 'Search projects' });
+  await projectSearch.fill('no matching project');
+  await expect(page.getByText('No projects match: no matching project')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(page.getByRole('button', { name: 'Browser check', exact: true })).toBeVisible();
+  if (!mobile) {
+    const dismiss = page.getByRole('button', { name: 'Dismiss message' });
+    if (await dismiss.count()) await dismiss.click();
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.screenshot({ path: fileURLToPath(new URL('../../docs/planora-home-saved-expected.png', import.meta.url)) });
+  }
 });
 
 test('the editor fits its viewport and keeps drawing controls available', async ({ page }) => {
   await page.goto('/');
+  await expect(page.locator('.project-empty')).toBeVisible();
   await page.getByRole('button', { name: 'New project' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Create project' }).click();
   await expect(page.locator('.drawing-region')).toBeVisible();
