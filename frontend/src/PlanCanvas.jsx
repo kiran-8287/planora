@@ -26,7 +26,7 @@ const OPENING_TOOLS = new Set(['door', 'window', 'passage']);
 const EMPTY_FLOOR = { id: 'empty', name: 'Ground floor', walls: [], items: [], rooms: [], openings: [], dimensions: [], texts: [] };
 
 const HINTS = {
-  select: 'Drag a room to move its walls and furniture; drag a room name or text to move its label. Drag walls or box-select them to move.',
+  select: 'Drag rooms, walls, or furniture to move · Shift-click to multi-select · Space+drag to pan',
   pan: 'Drag to pan the drawing.',
   wall: 'Click two points or drag to draw a wall. Hold Shift to constrain the angle.',
   room: 'Drag or click opposite corners for a room. Shift-click corners and press Enter for a polygon.',
@@ -160,7 +160,7 @@ export default function PlanCanvas({
   project, floor: currentFloor, referenceFloor = null, tool = 'select', placement = null,
   selection = [], onSelectionChange, onCommit, onToolChange, onStatus,
   grid = true, snap = true, gridStep = 100, isometric = false, cameraAction,
-  showMinimap = false, showAreas = false,
+  showMinimap = false, showAreas = false, onToggleSnap, onToggleAreas,
 }) {
   const floor = currentFloor ?? EMPTY_FLOOR;
   const units = project?.units ?? 'metric';
@@ -168,10 +168,12 @@ export default function PlanCanvas({
   const containerRef = useRef(null);
   const svgRef = useRef(null);
   const patternId = 'plan-grid-' + useId().replaceAll(':', '');
+  const majorPatternId = patternId + '-major';
   const [size, setSize] = useState({ width: 1, height: 1 });
   const [camera, setCamera] = useState({ x: 20, y: 20, scale: BASE_SCALE });
   const cameraRef = useRef(camera);
   const [hover, setHover] = useState(null);
+  const [cursorWorld, setCursorWorld] = useState(null);
   const [draft, setDraft] = useState(null);
   const [tape, setTape] = useState(null);
   const [polygonPoints, setPolygonPoints] = useState([]);
@@ -568,8 +570,12 @@ export default function PlanCanvas({
       });
       return;
     }
-    if (screen.x < RULER_SIZE || screen.y < RULER_SIZE) return;
+    if (screen.x < RULER_SIZE || screen.y < RULER_SIZE) {
+      setCursorWorld(null);
+      return;
+    }
     const world = unproject(screen, cameraRef.current);
+    if (!isometric) setCursorWorld(world);
 
     if (!active) {
       if (!isometric && tool !== 'select' && tool !== 'pan') showHover(world, event);
@@ -886,7 +892,8 @@ export default function PlanCanvas({
   }, [draft, floor]);
 
   const baseGrid = Math.max(1, gridStep) * camera.scale;
-  const gridPixels = baseGrid < 8 ? baseGrid * Math.ceil(8 / baseGrid) : baseGrid;
+  const gridPixels = baseGrid < 10 ? baseGrid * Math.ceil(10 / baseGrid) : baseGrid;
+  const majorPixels = gridPixels * 5;
   const transform = 'translate(' + camera.x + ' ' + camera.y + ') scale(' + camera.scale + ')';
   const [originX, originY] = [(bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2];
   const projection = isometric
@@ -901,7 +908,7 @@ export default function PlanCanvas({
   const startView = unproject({ x: RULER_SIZE, y: RULER_SIZE }, camera);
   const endView = unproject({ x: size.width, y: size.height }, camera);
   const viewport = { minX: startView.x, minY: startView.y, width: endView.x - startView.x, height: endView.y - startView.y };
-  const hint = isometric ? 'Isometric preview. Drag to pan.' : (HINTS[tool] ?? HINTS.select);
+  const hint = isometric ? 'Isometric preview · Drag to pan' : (HINTS[tool] ?? HINTS.select);
 
   return (
     <section className="plan-canvas" aria-label="Floor plan editor">
@@ -913,7 +920,10 @@ export default function PlanCanvas({
         <svg ref={svgRef} className="plan-svg" viewBox={[0, 0, size.width, size.height].join(' ')}
           aria-label={floor.name} role="img" onPointerDown={pointerDown} onPointerMove={pointerMove}
           onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel}
-          onPointerLeave={() => { if (!gesture.current && !anchor.current) setHover(null); }}
+          onPointerLeave={() => {
+            setCursorWorld(null);
+            if (!gesture.current && !anchor.current) setHover(null);
+          }}
           onDragOver={(event) => {
             if (event.dataTransfer.types.includes('application/x-planora-item')) event.preventDefault();
           }}
@@ -921,10 +931,15 @@ export default function PlanCanvas({
           <defs>
             <pattern id={patternId} width={gridPixels} height={gridPixels} patternUnits="userSpaceOnUse"
               patternTransform={'translate(' + (camera.x % gridPixels) + ' ' + (camera.y % gridPixels) + ')'}>
-              <path d={'M 0 ' + gridPixels + ' V 0 H ' + gridPixels} fill="none" stroke="#e2e8f0" strokeWidth="0.8" />
+              <path d={'M 0 ' + gridPixels + ' V 0 H ' + gridPixels} fill="none" stroke="#e8edf5" strokeWidth="0.75" />
+            </pattern>
+            <pattern id={majorPatternId} width={majorPixels} height={majorPixels} patternUnits="userSpaceOnUse"
+              patternTransform={'translate(' + (camera.x % majorPixels) + ' ' + (camera.y % majorPixels) + ')'}>
+              <rect width={majorPixels} height={majorPixels} fill={'url(#' + patternId + ')'} />
+              <path d={'M 0 ' + majorPixels + ' V 0 H ' + majorPixels} fill="none" stroke="#d5dfec" strokeWidth="1" />
             </pattern>
           </defs>
-          {grid && !isometric && <rect width={size.width} height={size.height} fill={'url(#' + patternId + ')'} pointerEvents="none" />}
+          {grid && !isometric && <rect width={size.width} height={size.height} fill={'url(#' + majorPatternId + ')'} pointerEvents="none" />}
           <g transform={transform}>
             {referenceFloor && !isometric && (
               <g className="plan-reference-floor" aria-hidden="true" pointerEvents="none">
@@ -963,14 +978,35 @@ export default function PlanCanvas({
       <footer className="plan-canvas-footer">
         <div className="plan-canvas-status">
           <span className="plan-floor-status" title={floor.name}>{floor.name}</span>
-          {!isometric && <span className={snap ? 'plan-snap-active' : 'plan-snap-off'}>Snap {snap ? 'on' : 'off'}</span>}
+          {!isometric && (
+            <button type="button"
+              className={'plan-status-pill ' + (snap ? 'plan-snap-active' : 'plan-snap-off')}
+              onClick={onToggleSnap}
+              disabled={!onToggleSnap}
+              title="Toggle grid & point snapping">
+              Snap {snap ? 'on' : 'off'}
+            </button>
+          )}
+          {!isometric && onToggleAreas && (
+            <button type="button"
+              className={'plan-status-pill plan-areas-pill ' + (showAreas ? 'plan-snap-active' : 'plan-snap-off')}
+              onClick={onToggleAreas}
+              title="Show or hide room areas on the plan">
+              Areas {showAreas ? 'on' : 'off'}
+            </button>
+          )}
+          {!isometric && cursorWorld && (
+            <span className="plan-coords" aria-hidden="true">
+              X {formatLength(cursorWorld.x, units, precision)} · Y {formatLength(cursorWorld.y, units, precision)}
+            </span>
+          )}
           {(measurementText || roomSize) && <output className="plan-canvas-readout">{measurementText || roomSize}</output>}
         </div>
         <div className="plan-zoom-controls" aria-label="Canvas view controls">
           <button type="button" onClick={() => stepZoom(-1)} title="Zoom out" aria-label="Zoom out"><Minus size={15} /></button>
           <span title="Canvas zoom">{Math.round(camera.scale / BASE_SCALE * 100)}%</span>
           <button type="button" onClick={() => stepZoom(1)} title="Zoom in" aria-label="Zoom in"><Plus size={15} /></button>
-          <button className="plan-fit-control" type="button" onClick={fit} title="Fit plan" aria-label="Fit plan">
+          <button className="plan-fit-control" type="button" onClick={fit} title="Fit plan (F)" aria-label="Fit plan">
             <Maximize2 size={14} /><span>Fit</span>
           </button>
         </div>

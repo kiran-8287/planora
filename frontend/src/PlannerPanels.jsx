@@ -83,6 +83,22 @@ function LibrarySymbol({ entry }) {
   </svg>;
 }
 
+const QUICK_CATEGORIES = [
+  ['', 'All'],
+  ['favorites', 'Favorites'],
+  ['Sofas', 'Sofas'],
+  ['Armchairs', 'Chairs'],
+  ['Beds', 'Beds'],
+  ['Tables, chairs', 'Dining'],
+  ['Kitchen', 'Kitchen'],
+  ['Bathroom', 'Bath'],
+  ['Office furniture', 'Office'],
+  ['Storage', 'Storage'],
+  ['Plants', 'Plants'],
+];
+
+const PALETTE_SWATCHES = ['#BFDBFE', '#DCFCE7', '#FDE68A', '#FED7AA', '#E2E8F0', '#F1F5F9'];
+
 export function Library({ project, placement, onPlace, favorites, onFavorite }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
@@ -91,9 +107,18 @@ export function Library({ project, placement, onPlace, favorites, onFavorite }) 
     (!category || (category === 'favorites' ? favorites.includes(item.id) : item.category === category)) &&
     (!normalized || [item.name, item.category, item.type.replaceAll('_', ' ')].some(value => value.toLowerCase().includes(normalized))));
   return <section className="library panel-section" aria-label="Furniture library">
-    <h2>Library</h2>
-    <label className="search-field"><Search size={16} /><input type="search" placeholder="Search furniture"
+    <div className="section-heading">
+      <h2>Library</h2>
+      <span className="section-kicker">{visible.length}</span>
+    </div>
+    <label className="search-field"><Search size={15} /><input type="search" placeholder="Search furniture"
       aria-label="Search furniture" value={query} onChange={event => setQuery(event.target.value)} /></label>
+    <div className="catalog-chips" role="group" aria-label="Quick categories">
+      {QUICK_CATEGORIES.map(([value, label]) => (
+        <button key={value || 'all'} type="button" className="catalog-chip"
+          aria-pressed={category === value} onClick={() => setCategory(value)}>{label}</button>
+      ))}
+    </div>
     <label className="sr-only" htmlFor="library-category">Category</label>
     <select id="library-category" value={category} onChange={event => setCategory(event.target.value)}>
       <option value="">All categories</option>
@@ -106,12 +131,12 @@ export function Library({ project, placement, onPlace, favorites, onFavorite }) 
         <button type="button" className="catalog-tile" draggable aria-pressed={placement?.id === entry.id}
           onDragStart={event => event.dataTransfer.setData('application/x-planora-item', JSON.stringify(entry))}
           onClick={() => onPlace(entry)} aria-label={'Place ' + entry.name}>
-          <LibrarySymbol entry={entry} />
+          <span className="catalog-thumb"><LibrarySymbol entry={entry} /></span>
           <strong>{entry.name}</strong>
           <small>{formatLength(entry.width, project.units)} × {formatLength(entry.depth, project.units)}</small>
         </button>
         <button type="button" className="catalog-favorite icon-button" aria-label={(favorites.includes(entry.id) ? 'Remove favorite ' : 'Favorite ') + entry.name}
-          aria-pressed={favorites.includes(entry.id)} onClick={() => onFavorite(entry.id)}><Heart size={14} fill={favorites.includes(entry.id) ? 'currentColor' : 'none'} /></button>
+          aria-pressed={favorites.includes(entry.id)} onClick={() => onFavorite(entry.id)}><Heart size={13} fill={favorites.includes(entry.id) ? 'currentColor' : 'none'} /></button>
       </div>)}
     </div>
   </section>;
@@ -331,9 +356,25 @@ export function Inspector({ project, floor, selection, tool, placement, onCommit
           </select></label>
         </div>}
       </>}
-      {(kind === 'item' || kind === 'room') && <label className="field color-field"><span>Fill color</span>
-        <input type="color" value={/^#[0-9a-f]{6}$/i.test(entity.color ?? '') ? entity.color : '#bfdbfe'}
-          onChange={event => patch({ color: event.target.value }, 'Change fill color')} /></label>}
+      {(kind === 'item' || kind === 'room') && (
+        <div className="inspector-group">
+          <span className="inspector-group-title">Appearance</span>
+          <div className="field color-field">
+            <span>Fill color</span>
+            <div className="swatch-row">
+              {PALETTE_SWATCHES.map(swatch => (
+                <button key={swatch} type="button" className="color-swatch" style={{ background: swatch }}
+                  aria-label={'Set fill color ' + swatch}
+                  aria-pressed={(entity.color ?? '').toUpperCase() === swatch}
+                  onClick={() => patch({ color: swatch }, 'Change fill color')} />
+              ))}
+              <input type="color" aria-label="Custom fill color"
+                value={/^#[0-9a-f]{6}$/i.test(entity.color ?? '') ? entity.color : '#bfdbfe'}
+                onChange={event => patch({ color: event.target.value }, 'Change fill color')} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
     <div className="inspector-actions">
       {kind === 'item' && <>

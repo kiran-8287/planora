@@ -76,6 +76,11 @@ test('create a measured room, place furniture, save, and reopen it', async ({ pa
 test('the editor fits its viewport and keeps drawing controls available', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.project-empty')).toBeVisible();
+  if (page.viewportSize().width <= 700) {
+    await page.screenshot({ path: fileURLToPath(new URL('../../docs/planora-home-mobile-expected.png', import.meta.url)) });
+  } else {
+    await page.screenshot({ path: fileURLToPath(new URL('../../docs/planora-home-expected.png', import.meta.url)) });
+  }
   await page.getByRole('button', { name: 'New project' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Create project' }).click();
   await expect(page.locator('.drawing-region')).toBeVisible();

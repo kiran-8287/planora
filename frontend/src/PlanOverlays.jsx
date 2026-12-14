@@ -38,8 +38,9 @@ export function PlanRulers({ size, camera, units }) {
   const vertical = rulerMarks(camera.y, camera.scale, size.height, units);
   return (
     <g className="plan-rulers" pointerEvents="none" aria-hidden="true">
-      <rect x="0" y="0" width={size.width} height={RULER_SIZE} fill="#ffffff" />
-      <rect x="0" y="0" width={RULER_SIZE} height={size.height} fill="#ffffff" />
+      <rect x="0" y="0" width={size.width} height={RULER_SIZE} fill="#f8fafc" />
+      <rect x="0" y="0" width={RULER_SIZE} height={size.height} fill="#f8fafc" />
+      <rect x="0" y="0" width={RULER_SIZE} height={RULER_SIZE} fill="#f1f5f9" />
       <line x1={RULER_SIZE} y1={RULER_SIZE - 0.5} x2={size.width} y2={RULER_SIZE - 0.5} stroke={BORDER} />
       <line x1={RULER_SIZE - 0.5} y1={RULER_SIZE} x2={RULER_SIZE - 0.5} y2={size.height} stroke={BORDER} />
       {horizontal.map((mark) => (

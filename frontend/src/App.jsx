@@ -1,5 +1,5 @@
-﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, CircleAlert, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, CircleAlert, FileUp, Plus, X } from 'lucide-react';
 import Editor from './Editor.jsx';
 import { Brand, ConfirmDialog, LegacyDialog, NewProject, ProjectHome } from './ProjectHome.jsx';
 import { createProject, id } from './planner/model.ts';
@@ -170,9 +170,26 @@ export default function App() {
     <input className="sr-only" type="file" ref={fileInput} accept=".json,application/json" tabIndex={-1} onChange={importFile} />
     {project ? <Editor key={project.id} workspace={workspace} notify={notify} onHome={home}
       onCopy={record => open(copyProject(record, 'recovery'), { draft: true })} /> :
-      <><header className="project-bar"><Brand onClick={() => void refresh()} /></header>
+      <><header className="project-bar home-bar"><div className="home-bar-inner">
+        <Brand showTag onClick={() => void refresh()} />
+        <nav className="home-nav-links" aria-label="Home sections">
+          <a className="home-nav-link" href="#overview">Overview</a>
+          <a className="home-nav-link" href="#projects">Projects</a>
+          <a className="home-nav-link" href="#templates">Templates</a>
+          <a className="home-nav-link" href="#capabilities">Capabilities</a>
+        </nav>
+        <div className="bar-actions">
+          <button className="button" onClick={() => fileInput.current?.click()}><FileUp size={15} /><span>Import</span></button>
+          <button className="button primary" onClick={() => setModal({ type: 'new', starter: 'blank' })}><Plus size={16} />New project</button>
+        </div>
+      </div></header>
         <ProjectHome projects={projects} recovery={recovery} legacy={legacy.projects.length} loading={loading}
-          onNew={starter => setModal({ type: 'new', starter })} onImport={() => fileInput.current?.click()}
+          onNew={starter => setModal({ type: 'new', starter })}
+          onQuickStart={(starter, name) => {
+            try { open(createProject(name, starter), { draft: true }); }
+            catch (error) { notify(error.message, 'error'); }
+          }}
+          onImport={() => fileInput.current?.click()}
           onOpen={record => open(record)} onLegacy={() => setModal({ type: 'legacy' })}
           onRecover={record => open(copyProject(record, 'recovery'), { draft: true })}
           onDiscardRecovery={record => setModal({ type: 'confirm', title: 'Discard recovered edits?',

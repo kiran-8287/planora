@@ -3,10 +3,10 @@ import {
   floorBounds, formatArea, formatLength, openingPoint, pointInPolygon, polygonCenter, resolveDimension, roomArea,
 } from './planner/model.ts';
 
-const INK = '#334155';
-const WALL = '#344155';
+const INK = '#1e293b';
+const WALL = '#1e293b';
 const DIMENSION = '#475569';
-const FONT = 'Arial, sans-serif';
+const FONT = '"Inter", system-ui, -apple-system, sans-serif';
 const WHITE = '#ffffff';
 
 function descriptor(type, attrs, entity, text) {
@@ -177,45 +177,105 @@ function itemParts(item) {
   const type = /toilet/.test(name) ? 'toilet'
     : /oven.*hob/.test(name) ? 'stove'
       : /round coffee table/.test(name) ? 'round_table'
-        : item.type ?? '';
+        : /office.*chair|ergonomic/.test(name) ? 'office_chair'
+          : /recliner/.test(name) ? 'recliner'
+            : /wingback/.test(name) ? 'wingback'
+              : /egg/.test(name) ? 'egg_chair'
+                : /coffee.*table/.test(name) ? 'coffee_table'
+                  : /nightstand/.test(name) ? 'nightstand'
+                    : /tv.*console/.test(name) ? 'tv_console'
+                      : /fridge|refrigerator/.test(name) ? 'fridge_unit'
+                        : item.type ?? '';
   if (type === 'l_sofa') {
     pieces.push(polygon([
       world(0, 0), world(1, 0), world(1, 0.43), world(0.44, 0.43),
       world(0.44, 1), world(0, 1),
     ], { ...style, fill: baseFill }, entity));
-    box(0.08, 0.10, 0.91, 0.36, WHITE);
-    box(0.08, 0.36, 0.37, 0.91, WHITE);
-    stroke([[0.4, 0.10], [0.4, 0.36]]);
-    stroke([[0.65, 0.10], [0.65, 0.36]]);
+    box(0.08, 0.12, 0.91, 0.37, WHITE);
+    box(0.08, 0.37, 0.37, 0.91, WHITE);
+    stroke([[0.06, 0.12], [0.94, 0.12]]);
+    stroke([[0.4, 0.12], [0.4, 0.37]]);
+    stroke([[0.65, 0.12], [0.65, 0.37]]);
     stroke([[0.08, 0.64], [0.37, 0.64]]);
+  } else if (type === 'recliner') {
+    box(0, 0, 1, 0.88);
+    box(0.14, 0.16, 0.86, 0.72, WHITE);
+    box(0, 0.1, 0.14, 0.84);
+    box(0.86, 0.1, 1, 0.84);
+    box(0.18, 0.74, 0.82, 0.98, tint(item.color, 0.14));
+  } else if (type === 'wingback') {
+    box(0.04, 0, 0.96, 0.92);
+    box(0.14, 0.16, 0.86, 0.82, WHITE);
+    stroke([[0.04, 0.04], [0.16, 0.32]]);
+    stroke([[0.96, 0.04], [0.84, 0.32]]);
+    box(0, 0.16, 0.14, 0.86);
+    box(0.86, 0.16, 1, 0.86);
+  } else if (type === 'egg_chair') {
+    round(0.5, 0.5, 0.46);
+    round(0.5, 0.54, 0.31, WHITE);
+    stroke([[0.22, 0.24], [0.5, 0.16], [0.78, 0.24]]);
   } else if (/sofa|couch|sectional|loveseat|armchair/.test(type)) {
     box(0, 0, 1, 1);
-    box(0.1, 0.15, 0.9, 0.82, WHITE);
-    box(0, 0.12, 0.12, 0.9);
-    box(0.88, 0.12, 1, 0.9);
+    box(0.1, 0.18, 0.9, 0.86, WHITE);
+    box(0, 0.1, 0.12, 0.92);
+    box(0.88, 0.1, 1, 0.92);
+    stroke([[0.12, 0.18], [0.88, 0.18]]);
     if (!/armchair/.test(type)) {
-      stroke([[0.39, 0.15], [0.39, 0.82]]);
-      stroke([[0.62, 0.15], [0.62, 0.82]]);
+      stroke([[0.39, 0.18], [0.39, 0.86]]);
+      stroke([[0.62, 0.18], [0.62, 0.86]]);
     }
   } else if (/bed/.test(type)) {
     box(0, 0, 1, 1);
-    box(0.055, 0.04, 0.945, 0.28, WHITE);
-    box(0.09, 0.08, 0.46, 0.23, WHITE);
-    box(0.54, 0.08, 0.91, 0.23, WHITE);
-    box(0.055, 0.31, 0.945, 0.95, tint(item.color, 0.13));
+    box(0.04, 0.03, 0.96, 0.27, WHITE);
+    if (/single|kids/.test(type)) {
+      box(0.16, 0.07, 0.84, 0.23, WHITE);
+    } else {
+      box(0.08, 0.07, 0.46, 0.23, WHITE);
+      box(0.54, 0.07, 0.92, 0.23, WHITE);
+    }
+    box(0.04, 0.31, 0.96, 0.95, tint(item.color, 0.16));
+    stroke([[0.04, 0.45], [0.96, 0.45]]);
+  } else if (type === 'office_chair') {
+    stroke([[0.5, 0.12], [0.5, 0.88]]);
+    stroke([[0.15, 0.3], [0.85, 0.7]]);
+    stroke([[0.85, 0.3], [0.15, 0.7]]);
+    round(0.5, 0.52, 0.36, baseFill);
+    box(0.16, 0.08, 0.84, 0.24, WHITE);
   } else if (/chair|stool/.test(type)) {
-    box(0.04, 0, 0.96, 0.9);
-    box(0.13, 0.18, 0.87, 0.81, WHITE);
-    stroke([[0.06, 0.17], [0.94, 0.17]]);
+    box(0.06, 0, 0.94, 0.9);
+    box(0.14, 0.18, 0.86, 0.82, WHITE);
+    stroke([[0.08, 0.18], [0.92, 0.18]]);
   } else if (/round.*table|circular.*table|ottoman/.test(type)) {
     if (width / depth > 1.4 || /bench|dock|cushion/.test(name)) box(0, 0, 1, 1);
-    else round(0.5, 0.5, 0.48);
-  } else if (/dining.*table/.test(type)) {
-    for (const left of [0.2, 0.58]) {
-      box(left, 0, left + 0.22, 0.24, WHITE);
-      box(left, 0.76, left + 0.22, 1, WHITE);
+    else {
+      round(0.5, 0.5, 0.48);
+      round(0.5, 0.5, 0.36, WHITE);
     }
-    box(0.02, 0.18, 0.98, 0.82);
+  } else if (/dining.*table/.test(type)) {
+    for (const left of [0.18, 0.58]) {
+      box(left, 0, left + 0.22, 0.22, WHITE);
+      box(left, 0.78, left + 0.22, 1, WHITE);
+    }
+    box(0.02, 0.16, 0.98, 0.84);
+  } else if (type === 'coffee_table') {
+    box(0, 0, 1, 1);
+    box(0.05, 0.08, 0.95, 0.92, WHITE);
+    box(0.24, 0.28, 0.46, 0.72, baseFill, { strokeWidth: weight * 0.65 });
+    round(0.68, 0.5, 0.14, baseFill);
+  } else if (type === 'nightstand') {
+    box(0, 0, 1, 1);
+    round(0.5, 0.46, 0.24, WHITE);
+    round(0.5, 0.46, 0.07, baseFill);
+  } else if (type === 'tv_console') {
+    box(0, 0.15, 1, 1);
+    box(0.12, 0.04, 0.88, 0.22, WALL);
+    stroke([[0.33, 0.35], [0.33, 1]]);
+    stroke([[0.67, 0.35], [0.67, 1]]);
+  } else if (/writing_desk|play_desk/.test(type)) {
+    box(0, 0, 1, 1);
+    box(0.28, 0.12, 0.72, 0.24, WHITE);
+    box(0.32, 0.42, 0.68, 0.62, WHITE, { strokeWidth: weight * 0.7 });
+    box(0.76, 0.46, 0.84, 0.62, WHITE, { strokeWidth: weight * 0.7 });
   } else if (/table|desk|island/.test(type)) {
     box(0, 0, 1, 1);
     box(0.045, 0.055, 0.955, 0.945, baseFill, { strokeWidth: weight * 0.75 });
@@ -237,8 +297,8 @@ function itemParts(item) {
     round(0.5, 0.5, 0.08);
   } else if (/bath|tub/.test(type)) {
     box(0, 0, 1, 1);
-    box(0.13, 0.13, 0.87, 0.87, WHITE);
-    round(0.75, 0.5, 0.06);
+    box(0.11, 0.13, 0.89, 0.87, WHITE);
+    round(0.76, 0.5, 0.06);
   } else if (/toilet/.test(type)) {
     box(0.14, 0, 0.86, 0.25, WHITE);
     round(0.5, 0.6, 0.37);
@@ -280,6 +340,24 @@ function itemParts(item) {
     stroke([[0, 0.22], [1, 0.22]]);
     round(0.5, 0.61, 0.3, WHITE);
     round(0.77, 0.11, 0.045, WHITE);
+  } else if (type === 'fridge_unit') {
+    box(0, 0, 1, 1);
+    stroke([[0, 0.84], [1, 0.84]]);
+    stroke([[0.76, 0.9], [0.9, 0.9]]);
+  } else if (/fireplace/.test(type)) {
+    box(0, 0, 1, 1);
+    box(0.14, 0.18, 0.86, 0.86, WHITE);
+    stroke([[0.3, 0.62], [0.5, 0.34], [0.7, 0.62]]);
+  } else if (/ac_unit/.test(type)) {
+    box(0, 0, 1, 1);
+    for (const ry of [0.32, 0.52, 0.72]) stroke([[0.08, ry], [0.92, ry]]);
+  } else if (/yoga_mat/.test(type)) {
+    box(0, 0, 1, 1, tint(item.color, 0.24));
+    box(0.02, 0.06, 0.12, 0.94, WHITE);
+  } else if (/sport/.test(type)) {
+    box(0, 0, 1, 1);
+    box(0.14, 0.1, 0.86, 0.74, WHITE);
+    box(0.08, 0.76, 0.92, 0.94, baseFill);
   } else if (/curtain|blind/.test(type)) {
     box(0, 0, 1, 1);
     const waves = Array.from({ length: 15 }, (_, index) => [index / 14, index % 2 ? 0.8 : 0.2]);
@@ -294,7 +372,18 @@ function itemParts(item) {
   } else if (/mirror|art|screen/.test(type)) {
     box(0, 0, 1, 1, '#eff6ff');
     stroke([[0.09, 0.75], [0.25, 0.23]]);
-  } else if (/cabinet|closet|drawer|shelf|wardrobe|storage|console|fridge/.test(type)) {
+  } else if (/shelf/.test(type)) {
+    box(0, 0, 1, 1);
+    for (const rx of [0.22, 0.38, 0.58, 0.76]) stroke([[rx, 0.1], [rx, 0.9]]);
+  } else if (/wardrobe/.test(type)) {
+    box(0, 0, 1, 1);
+    stroke([[0.06, 0.5], [0.94, 0.5]]);
+    stroke([[0.5, 0], [0.5, 1]]);
+  } else if (/dresser/.test(type)) {
+    box(0, 0, 1, 1);
+    stroke([[0.12, 0.88], [0.88, 0.88]]);
+    stroke([[0.42, 0.94], [0.58, 0.94]]);
+  } else if (/cabinet|closet|drawer|storage|console|fridge/.test(type)) {
     box(0, 0, 1, 1);
     stroke([[0.5, 0], [0.5, 1]]);
     stroke([[0.39, 0.31], [0.39, 0.69]]);

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowDown, ArrowDownToLine, ArrowUp, Box, Check, ChevronDown, CircleAlert, CircleHelp, Copy,
-  DoorOpen, Ellipsis, FileDown, Grid3X3, Layers, Maximize, MousePointer2, Move, PanelLeft,
+  ArrowDown, ArrowDownToLine, ArrowUp, Box, Calculator, Check, ChevronDown, CircleAlert, CircleHelp, Copy,
+  DoorOpen, Ellipsis, FileDown, Grid3X3, Layers, Map as MapIcon, Maximize, MousePointer2, Move, PanelLeft,
   PanelRight, Pencil, Plus, Redo2, Ruler, ScanLine, Settings2, Share2, Square, Trash2, Type, Undo2, X,
 } from 'lucide-react';
 import PlanCanvas from './PlanCanvas.jsx';
@@ -85,6 +85,7 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
   const [panelTab, setPanelTab] = useState('design');
   const [isometric, setIsometric] = useState(false);
   const [showReference, setShowReference] = useState(false);
+  const [showAreas, setShowAreas] = useState(false);
   const [cameraAction, setCameraAction] = useState(null);
   const [savedFavorites, setFavorites] = usePreference('planora.catalog.favorites', []);
   const favorites = Array.isArray(savedFavorites) ? savedFavorites : [];
@@ -371,6 +372,12 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
     </div>
   </Modal>;
 
+  const toolGroups = [
+    tools.filter(entry => ['select', 'pan'].includes(entry.id)),
+    tools.filter(entry => ['wall', 'room', 'door', 'window'].includes(entry.id)),
+    tools.filter(entry => ['measure', 'dimension', 'text'].includes(entry.id)),
+  ];
+
   return <>
     <header className="project-bar">
       <div className="project-identity">
@@ -381,27 +388,60 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
           if (view.status === 'conflict' || view.status === 'error') setModal({ type: 'save-error' });
           else void workspace.persist();
         }} title={view.error || 'Save now'} aria-label={statusLabels[view.status] + '. Save now'}>
-          {view.status === 'saved' ? <Check size={14} /> : ['error', 'conflict'].includes(view.status) ? <CircleAlert size={15} /> : <span className="status-dot" />}
+          {view.status === 'saved' ? <Check size={13} /> : ['error', 'conflict'].includes(view.status) ? <CircleAlert size={14} /> : <span className="status-dot" />}
           <span role="status">{statusLabels[view.status]}</span>
         </button>
       </div>
+      <div className="mode-switch" role="group" aria-label="View mode">
+        <button type="button" aria-pressed={!isometric} onClick={() => setIsometric(false)}>
+          <Layers size={14} /><span>2D Plan</span>
+        </button>
+        <button type="button" aria-pressed={isometric} onClick={() => { chooseTool('select'); setIsometric(true); }}>
+          <Box size={14} /><span>Isometric</span>
+        </button>
+      </div>
       <div className="bar-actions">
-        <button className="button share-button" onClick={() => setModal({ type: 'share' })} aria-label="Share"><Share2 size={16} /><span>Share</span></button>
-        <button className="button primary" onClick={() => setModal({ type: 'export' })}><ArrowDownToLine size={16} /><span>Export</span></button>
+        <button className="button costs-button" onClick={() => setModal({ type: 'costs' })} aria-label="Cost estimate">
+          <Calculator size={15} /><span>Costs</span>
+        </button>
+        <button className="button share-button" onClick={() => setModal({ type: 'share' })} aria-label="Share"><Share2 size={15} /><span>Share</span></button>
+        <button className="button primary" onClick={() => setModal({ type: 'export' })}><ArrowDownToLine size={15} /><span>Export</span></button>
       </div>
     </header>
     <nav className="toolbar" aria-label="Drawing tools">
-      <button className="icon-button responsive-panel-toggle" aria-label="Toggle library and floors" aria-expanded={panel === 'left'} onClick={() => togglePanel('left')}><PanelLeft size={19} /></button>
-      <div className="tool-scroll">{tools.map(entry => {
-        const Icon = toolIcons[entry.id];
-        return <button key={entry.id} className={'tool-button' + activeClass(tool === entry.id)}
-          title={entry.title + ' (' + entry.key + ')'} aria-pressed={tool === entry.id} onClick={() => chooseTool(entry.id)}><Icon size={19} /><span>{entry.title}</span></button>;
-      })}</div>
+      <button className="icon-button responsive-panel-toggle" aria-label="Toggle library and floors" aria-expanded={panel === 'left'} onClick={() => togglePanel('left')}><PanelLeft size={18} /></button>
+      <div className="tool-scroll">
+        {toolGroups.map((group, index) => (
+          <div className="tool-group" key={index}>
+            {group.map(entry => {
+              const Icon = toolIcons[entry.id];
+              return (
+                <button key={entry.id} className={'tool-button' + activeClass(tool === entry.id)}
+                  title={entry.title + ' (' + entry.key + ')'} aria-pressed={tool === entry.id} onClick={() => chooseTool(entry.id)}>
+                  <Icon size={16} /><span>{entry.title}</span><kbd className="tool-shortcut" aria-hidden="true">{entry.key}</kbd>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
       <div className="toolbar-end">
+        <button className="icon-button" title={view.undoLabel ? 'Undo ' + view.undoLabel : 'Undo (Ctrl+Z)'} aria-label="Undo" disabled={!view.canUndo} onClick={() => stepHistory('undo')}><Undo2 size={18} /></button>
+        <button className="icon-button" title={view.redoLabel ? 'Redo ' + view.redoLabel : 'Redo (Ctrl+Y)'} aria-label="Redo" disabled={!view.canRedo} onClick={() => stepHistory('redo')}><Redo2 size={18} /></button>
         <span className="bar-divider" />
-        <button className="icon-button" title={view.undoLabel ? 'Undo ' + view.undoLabel : 'Undo'} aria-label="Undo" disabled={!view.canUndo} onClick={() => stepHistory('undo')}><Undo2 size={20} /></button>
-        <button className="icon-button" title={view.redoLabel ? 'Redo ' + view.redoLabel : 'Redo'} aria-label="Redo" disabled={!view.canRedo} onClick={() => stepHistory('redo')}><Redo2 size={20} /></button>
-        <button className="icon-button responsive-panel-toggle" aria-label="Toggle properties" aria-expanded={panel === 'right'} onClick={() => togglePanel('right')}><PanelRight size={19} /></button>
+        <button type="button" className={'toolbar-pill' + (options.grid ? ' active-toggle' : '')}
+          onClick={() => workspace.commit('Toggle grid', latest => ({ ...latest, settings: { ...latest.settings, gridEnabled: !options.grid } }))}
+          title="Toggle drawing grid" aria-pressed={options.grid}>
+          <Grid3X3 size={14} /><span>Grid</span>
+        </button>
+        <button type="button" className={'toolbar-pill' + (options.showMinimap ? ' active-toggle' : '')}
+          onClick={() => setPreferences({ ...preferences, showMinimap: !options.showMinimap })}
+          title="Toggle minimap" aria-pressed={options.showMinimap}>
+          <MapIcon size={14} /><span>Map</span>
+        </button>
+        <button className="icon-button" title="Project settings" aria-label="Settings" onClick={() => setModal({ type: 'settings' })}><Settings2 size={17} /></button>
+        <button className="icon-button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => setModal({ type: 'help' })}><CircleHelp size={17} /></button>
+        <button className="icon-button responsive-panel-toggle" aria-label="Toggle properties" aria-expanded={panel === 'right'} onClick={() => togglePanel('right')}><PanelRight size={18} /></button>
         <Menu label="More actions">
           <button onClick={() => { setPanelTab('layers'); setPanel('left'); }}><Layers size={16} />Layers</button>
           <button onClick={() => setModal({ type: 'costs' })}><FileDown size={16} />Cost estimate</button>
@@ -427,7 +467,9 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
           onToolChange={chooseTool} onCommit={(nextFloor, label) => run(() => changeFloor(label, () => nextFloor, nextFloor.id))}
           onStatus={(message, type) => { if (typeof message === 'string') notify(message, type); }}
           grid={options.grid} snap={options.snap} gridStep={options.gridStep}
-          showMinimap={options.showMinimap} isometric={isometric} cameraAction={cameraAction} />
+          showMinimap={options.showMinimap} showAreas={showAreas} isometric={isometric} cameraAction={cameraAction}
+          onToggleSnap={() => workspace.commit('Toggle snap', latest => ({ ...latest, settings: { ...latest.settings, snapToGrid: !options.snap } }))}
+          onToggleAreas={() => setShowAreas(value => !value)} />
       </section>
       <aside className={'right-panel panel' + activeClass(panel === 'right')} aria-label="Properties inspector">
         <div className="panel-tabs"><h2>Properties</h2><button className="icon-button panel-close" aria-label="Close properties" onClick={() => setPanel(null)}><X size={17} /></button></div>
