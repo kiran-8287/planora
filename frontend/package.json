@@ -7,8 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "predeploy": "npm run build",
-    "deploy": "gh-pages -d dist"
+    "test": "node --test src/planner/model.test.mjs src/planner/pdf.test.mjs src/CanvasGeometry.test.mjs && npm run typecheck",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --project tsconfig.json",
+    "check": "npm test && npm run build"
   },
   "dependencies": {
     "lucide-react": "^0.378.0",
@@ -16,10 +18,11 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
-    "@vitejs/plugin-react": "^4.3.1",
-    "gh-pages": "^6.1.1",
-    "vite": "^5.2.11"
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.3"
   }
 }

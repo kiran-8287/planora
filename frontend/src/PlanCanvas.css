@@ -1,0 +1,296 @@
+.plan-canvas {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.plan-viewport {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #f8fafc;
+  user-select: none;
+  outline: none;
+}
+
+.plan-viewport:focus-visible {
+  box-shadow: inset 0 0 0 2px #2563eb;
+}
+
+.plan-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.plan-viewport[data-tool='wall'] .plan-svg,
+.plan-viewport[data-tool='room'] .plan-svg,
+.plan-viewport[data-tool='door'] .plan-svg,
+.plan-viewport[data-tool='window'] .plan-svg,
+.plan-viewport[data-tool='passage'] .plan-svg,
+.plan-viewport[data-tool='measure'] .plan-svg,
+.plan-viewport[data-tool='dimension'] .plan-svg,
+.plan-viewport[data-tool='place'] .plan-svg {
+  cursor: crosshair;
+}
+
+.plan-viewport[data-tool='pan'] .plan-svg {
+  cursor: grab;
+}
+
+.plan-viewport[data-panning='true'] .plan-svg {
+  cursor: grabbing;
+}
+
+.plan-viewport[data-tool='select'] [data-plan-kind='item'] {
+  cursor: move;
+}
+
+.plan-viewport .plan-handle[data-plan-handle='n'],
+.plan-viewport .plan-handle[data-plan-handle='s'] {
+  cursor: ns-resize;
+}
+
+.plan-viewport .plan-handle[data-plan-handle='e'],
+.plan-viewport .plan-handle[data-plan-handle='w'] {
+  cursor: ew-resize;
+}
+
+.plan-viewport .plan-handle[data-plan-handle='ne'],
+.plan-viewport .plan-handle[data-plan-handle='sw'] {
+  cursor: nesw-resize;
+}
+
+.plan-viewport .plan-handle[data-plan-handle='nw'],
+.plan-viewport .plan-handle[data-plan-handle='se'] {
+  cursor: nwse-resize;
+}
+
+.plan-viewport .plan-handle[data-plan-handle='rotate'],
+.plan-viewport .plan-handle[data-plan-handle='wall-start'],
+.plan-viewport .plan-handle[data-plan-handle='wall-end'] {
+  cursor: grab;
+}
+
+.plan-rulers {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-reference-floor {
+  opacity: 0.26;
+  pointer-events: none;
+}
+
+.plan-tool-hint {
+  position: absolute;
+  left: 38px;
+  bottom: 10px;
+  max-width: calc(100% - 56px);
+  overflow: hidden;
+  padding: 4px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 5px;
+  background: #ffffffed;
+  color: #475569;
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.plan-minimap {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: min(132px, 34%);
+  height: 92px;
+  padding: 8px;
+  overflow: hidden;
+  background: #ffffffed;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  cursor: crosshair;
+}
+
+.plan-minimap:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.plan-minimap svg {
+  width: 100%;
+  height: 100%;
+}
+
+.plan-minimap-geometry {
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.plan-canvas-footer {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  justify-content: space-between;
+  min-height: 41px;
+  gap: 6px;
+  padding: 3px 8px 3px 12px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 12px;
+}
+
+.plan-canvas-status,
+.plan-zoom-controls {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+}
+
+.plan-floor-status {
+  display: block;
+  min-width: 0;
+  max-width: 160px;
+  overflow: hidden;
+  color: #334155;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-snap-active,
+.plan-snap-off {
+  flex: none;
+  padding-left: 10px;
+  border-left: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.plan-snap-active,
+.plan-canvas-readout {
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.plan-canvas-readout {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plan-zoom-controls {
+  flex: none;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-zoom-controls button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 30px;
+  min-height: 31px;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 7px;
+  background: #ffffff;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: #334155;
+  cursor: pointer;
+}
+
+.plan-zoom-controls button:hover {
+  border-color: #dbeafe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.plan-zoom-controls button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+
+.plan-zoom-controls > span {
+  display: inline-block;
+  min-width: 41px;
+  padding: 0 2px;
+  text-align: center;
+}
+
+.plan-zoom-controls .plan-fit-control {
+  margin-left: 4px;
+  border-color: #e2e8f0;
+}
+
+@media (pointer: coarse) {
+  .plan-zoom-controls button {
+    min-width: 42px;
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 480px) {
+  .plan-canvas-footer {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+
+  .plan-canvas-status {
+    gap: 5px;
+  }
+
+  .plan-floor-status {
+    max-width: 84px;
+  }
+
+  .plan-snap-active,
+  .plan-snap-off {
+    padding-left: 5px;
+  }
+
+  .plan-zoom-controls {
+    gap: 0;
+  }
+
+  .plan-zoom-controls .plan-fit-control svg {
+    display: none;
+  }
+
+  .plan-tool-hint {
+    left: 32px;
+    bottom: 6px;
+    max-width: calc(100% - 43px);
+  }
+}
+
+@media (max-width: 360px) {
+  .plan-floor-status {
+    max-width: 54px;
+  }
+
+  .plan-zoom-controls button {
+    min-width: 34px;
+  }
+
+  .plan-canvas-readout {
+    max-width: 58px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
