@@ -35,7 +35,7 @@ npm start --prefix backend
 - Work across named floors with duplicate, reorder, reference floor, and floor-specific undo and redo.
 - Set metric or imperial display, snapping, grid spacing, north angle, precision, and project currency.
 - Estimate costs by floor or room and export a CSV schedule.
-- Export vector PDF with paper, orientation, scale and floor selection, or export SVG, PNG, and a portable project JSON file.
+- Export the 2D plan, illustrated furnished view, and optional isometric view as PDF sheets or combined SVG/PNG files; also export CSV schedules and portable project JSON.
 - Continue editing offline after the app has been cached. Save conflicts and recoverable edits are surfaced in the project library.
 
 The blue, slate, and white interface keeps the original palette. User projects, favorites, and view preferences remain local to the browser. Account login, hosted collaboration, and live shared editing are not currently provided; use the portable project file to share editable plans.

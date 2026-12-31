@@ -43,3 +43,26 @@ test('vector PDF emits complete page and cross-reference sections for several fl
   const offset = Number(/startxref\n(\d+)/.exec(text)[1]);
   assert.equal(text.slice(offset, offset + 4), 'xref');
 });
+
+test('PDF pages can embed a raster isometric view alongside vector plan pages', () => {
+  const image = {
+    data: Uint8Array.from([0xff, 0xd8, 0x00, 0xff, 0xd9]),
+    width: 2,
+    height: 2,
+    x: 12,
+    y: 26,
+    widthMm: 273,
+    heightMm: 166,
+  };
+  const pdf = createVectorPdf([
+    sampleSheet(),
+    sampleSheet({ viewLabel: 'Isometric cutaway', primitives: [], image }),
+  ]);
+  const text = Array.from(pdf, byte => String.fromCharCode(byte)).join('');
+  assert.match(text, /\/Kids \[4 0 R 6 0 R\] \/Count 2/);
+  assert.match(text, /\/Subtype \/Image \/Width 2 \/Height 2/);
+  assert.match(text, /\/Filter \/DCTDecode/);
+  assert.ok(text.includes('/Im0 Do'));
+  const offset = Number(/startxref\n(\d+)/.exec(text)[1]);
+  assert.equal(text.slice(offset, offset + 4), 'xref');
+});

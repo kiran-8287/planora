@@ -481,8 +481,10 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
     setPreferences({ showMinimap: draft.showMinimap });
     closeModal();
   }} />;
-  if (modal?.type === 'export') dialog = <ExportDialog project={project} onClose={closeModal} onExport={doExport} />;
-  if (modal?.type === 'share') dialog = <ShareDialog onClose={closeModal} onExport={doExport} />;
+  if (modal?.type === 'export') dialog = <ExportDialog project={project} onClose={closeModal} onExport={doExport}
+    initialFormat={modal.initialFormat} initialScope={modal.initialScope} />;
+  if (modal?.type === 'share') dialog = <ShareDialog onClose={closeModal} onExport={doExport}
+    onConfigureExport={() => setModal({ type: 'export', initialFormat: 'pdf', initialScope: 'project' })} />;
   if (modal?.type === 'costs') dialog = <Modal title="Cost estimate" onClose={closeModal} wide>
     <Costs project={project} onPrice={(floorId, itemId, costMinor) => patchEntity('item', itemId, { costMinor }, 'Edit unit cost', floorId)}
       onExport={(format, scope) => { void doExport({ format, scope }).catch(error => notify(error.message, 'error')); }} />

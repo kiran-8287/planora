@@ -120,6 +120,28 @@ function preview(canvas, floor, report, compact) {
 
 export async function renderIsometricJpeg(floor, width = 1800, height = 1100) {
   const canvas = window.document.createElement('canvas');
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
+    throw new Error('The isometric export size is invalid.');
+  }
+  if (!floor.walls.length && !floor.rooms.some(room => room.closed !== false) &&
+      !floor.items.some(item => !item.hidden)) {
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Isometric export is unavailable in this browser.');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = '#62665e';
+    context.font = '600 28px Inter, Arial, sans-serif';
+    context.textAlign = 'center';
+    context.fillText('No walls or furniture to show on this floor.', width / 2, height / 2);
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob(value => value
+        ? resolve(value)
+        : reject(new Error('The isometric view could not be encoded.')), 'image/jpeg', .92);
+    });
+    return { data: new Uint8Array(await blob.arrayBuffer()), width, height };
+  }
   let renderer;
   let model;
   let sun;

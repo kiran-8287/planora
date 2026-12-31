@@ -60,13 +60,13 @@ The editor also supports:
 
 The editor can download:
 
-- **PDF** — vector output with A4, A3, or US Letter paper, portrait or landscape orientation, fit-to-page or a fixed scale, and annotation controls. Multi-floor exports create one sheet per selected floor. The PDF includes a title, floor name, scale indication, scale bar, and north marker when annotations are enabled.
-- **SVG** — vector drawing.
-- **PNG** — raster image at 96, 144, or 300 dpi.
+- **PDF** — A4, A3, or US Letter sheets in portrait or landscape, with fit-to-page or fixed scale for plan views. Select 2D plan, furnished view, and/or isometric cutaway; each selected view gets a page for every selected floor. 2D plan pages remain vector; furnished and isometric pages are embedded image renders.
+- **SVG** — one combined drawing sheet containing every selected floor and view. Plan views are vector; isometric views are embedded images.
+- **PNG** — one combined raster sheet containing every selected floor and view, at 96, 144, or 300 dpi.
 - **CSV** — item cost schedule with floor, room, item, quantity, currency, unit cost, subtotal, and pricing status.
 - **Planora JSON** — portable editable project data (`.planora.json`).
 
-The Share dialog offers an all-floor PDF or editable project-file download. It does not publish a hosted link or synchronize edits between people. PDF/SVG/PNG output can include or omit room labels and dimensions; furniture is included by default in drawings. Exports use the shared drawing scene so the canvas and generated files use the same plan symbols and geometry.
+For visual exports, the 2D plan is selected by default and matches the editor's flat canvas view, including technical furniture symbols. The furnished view matches the editor's illustrated mode, including furniture and room finishes. Room labels and dimensions can be included in both plan views. Isometric output uses the standard cutaway view and is not to scale. CSV and Planora JSON are data formats and do not contain drawing views. The Share dialog opens the export options for visual exports or downloads the editable project file; it does not publish a hosted link or synchronize edits between people.
 
 ## 3. Languages and technology
 

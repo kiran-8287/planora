@@ -79,6 +79,19 @@
 .export-preview>div { display:grid; grid-template-columns:94px 1fr; align-items:center; gap:4px 14px; }
 .export-preview small { color:var(--text-secondary); line-height:1.45; }
 .export-floor-preview { grid-row:span 2; width:94px; height:64px; background:white; border:1px solid var(--border-light); }
+.export-views { min-width:0; margin:0; padding:0; border:0; }
+.export-views legend { margin-bottom:5px; font-weight:650; }
+.export-view-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:18px; }
+.export-view-row { display:flex; align-items:flex-start; gap:10px; padding:9px 2px; border-bottom:1px solid var(--border-light); cursor:pointer; }
+.export-view-row input { flex:none; margin:3px 0 0; }
+.export-view-row span { display:grid; gap:2px; }
+.export-view-row strong { font-weight:600; }
+.export-view-row small { color:var(--text-muted); line-height:1.35; }
+.export-isometric-placeholder { display:grid; grid-row:span 2; place-items:center; width:94px; height:64px; color:var(--primary-hover); background:#fff; border:1px solid var(--border-light); }
+.export-preview { max-height:300px; overflow:auto; }
+.export-preview-sheet>strong { align-self:end; }
+.export-preview-sheet>small { align-self:start; }
+.export-sheet-options { grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); }
 .shortcut-list,.import-list { margin:0; padding:0; list-style:none; }
 .shortcut-list div,.import-list li { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:9px 0; border-bottom:1px solid var(--border-light); }
 .shortcut-list dd { margin:0; text-align:right; line-height:1.8; }
@@ -120,6 +133,7 @@ kbd { display:inline-block; font:12px var(--font-mono); padding:3px 7px; backgro
   .modal-content .field-grid { gap:10px; }
   .cost-controls,.sheet-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .cost-controls .field:last-child,.sheet-options .field:last-child { grid-column:1/-1; }
+  .export-view-list { grid-template-columns:1fr; }
   .cost-summary { padding:12px; flex-wrap:wrap; }
   .cost-table :is(th,td) { padding:8px 4px; }
   .cost-table :is(th,td):nth-child(2) { display:none; }

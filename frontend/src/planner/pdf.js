@@ -134,6 +134,7 @@ function sheetContent(page) {
   const footerBaseline = point(page.marginMm - 1);
   let commands = textAt(page.title, margin, titleBaseline, 13);
   commands += textAt(page.floorName, margin, titleBaseline - 13, 8);
+  commands += textAt(page.viewLabel || '2D plan', pageWidth - margin, titleBaseline - 13, 8, { anchor: 'end' });
   commands += textAt(page.scaleLabel, pageWidth - margin, footerBaseline, 8, { anchor: 'end' });
   commands += textAt(page.pageLabel, margin, footerBaseline, 8);
   const scaleLine = page.scaleBarMm > 0 ? page.scaleBarMm * drawingScale : 0;
@@ -150,39 +151,78 @@ function sheetContent(page) {
   for (const decoration of page.decorations || []) {
     commands += paintPrimitive(decoration, sheetPosition, POINTS_PER_MM);
   }
+  if (page.image) {
+    const imageX = point(page.image.x);
+    const imageY = pageHeight - point(page.image.y + page.image.heightMm);
+    const imageWidth = point(page.image.widthMm);
+    const imageHeight = point(page.image.heightMm);
+    commands += 'q ' + fmt(imageWidth) + ' 0 0 ' + fmt(imageHeight) + ' ' + fmt(imageX) + ' ' + fmt(imageY) + ' cm /Im0 Do Q\n';
+  }
   for (const primitive of page.primitives) commands += paintPrimitive(primitive, position, drawingScale);
   return commands;
 }
 
+function bytes(value) {
+  return typeof value === 'string' ? encoder.encode(value) : value;
+}
+
+function joinBytes(parts) {
+  const output = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    output.set(part, offset);
+    offset += part.length;
+  }
+  return output;
+}
+
+function imageObject(image) {
+  const header = encoder.encode('<< /Type /XObject /Subtype /Image /Width ' + image.width
+    + ' /Height ' + image.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '
+    + image.data.length + ' >>\nstream\n');
+  return joinBytes([header, image.data, encoder.encode('\nendstream')]);
+}
+
 export function createVectorPdf(pages) {
-  const pageIds = pages.map((_, index) => 4 + index * 2);
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [' + pageIds.map((id) => id + ' 0 R').join(' ') + '] /Count ' + pages.length + ' >>',
+    '',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
   ];
-  for (const [index, page] of pages.entries()) {
-    const pageId = pageIds[index];
+  const pageIds = [];
+  for (const page of pages) {
+    const pageId = objects.length + 1;
+    const contentId = pageId + 1;
+    const imageId = page.image ? pageId + 2 : null;
+    pageIds.push(pageId);
     const width = fmt(page.widthMm * POINTS_PER_MM);
     const height = fmt(page.heightMm * POINTS_PER_MM);
     const stream = sheetContent(page);
-    objects.push(
-      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + width + ' ' + height + '] /Resources << /Font << /F1 3 0 R >> >> /Contents '
-        + (pageId + 1) + ' 0 R >>',
-      '<< /Length ' + encoder.encode(stream).length + ' >>\nstream\n' + stream + 'endstream',
-    );
+    const resources = imageId
+      ? '/Resources << /Font << /F1 3 0 R >> /XObject << /Im0 ' + imageId + ' 0 R >> >>'
+      : '/Resources << /Font << /F1 3 0 R >> >>';
+    objects.push('', '');
+    objects[pageId - 1] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + width + ' ' + height + '] '
+      + resources + ' /Contents ' + contentId + ' 0 R >>';
+    objects[contentId - 1] = encoder.encode('<< /Length ' + encoder.encode(stream).length + ' >>\nstream\n' + stream + 'endstream');
+    if (page.image) objects.push(imageObject(page.image));
   }
-  const chunks = ['%PDF-1.4\n'];
+  objects[1] = '<< /Type /Pages /Kids [' + pageIds.map((id) => id + ' 0 R').join(' ') + '] /Count ' + pages.length + ' >>';
+  const chunks = [encoder.encode('%PDF-1.4\n')];
   const offsets = [0];
-  let byteLength = encoder.encode(chunks[0]).length;
+  let byteLength = chunks[0].length;
   for (const [index, object] of objects.entries()) {
     offsets.push(byteLength);
-    const chunk = (index + 1) + ' 0 obj\n' + object + '\nendobj\n';
+    const chunk = joinBytes([
+      encoder.encode((index + 1) + ' 0 obj\n'),
+      bytes(object),
+      encoder.encode('\nendobj\n'),
+    ]);
     chunks.push(chunk);
-    byteLength += encoder.encode(chunk).length;
+    byteLength += chunk.length;
   }
-  chunks.push('xref\n0 ' + offsets.length + '\n0000000000 65535 f \n'
+  chunks.push(encoder.encode('xref\n0 ' + offsets.length + '\n0000000000 65535 f \n'
     + offsets.slice(1).map((offset) => String(offset).padStart(10, '0') + ' 00000 n \n').join('')
-    + 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + byteLength + '\n%%EOF\n');
-  return encoder.encode(chunks.join(''));
+    + 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + byteLength + '\n%%EOF\n'));
+  return joinBytes(chunks);
 }

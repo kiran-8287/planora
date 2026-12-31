@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Box, Copy, DoorOpen, Eye, EyeOff, Files, FolderOpen
 import { addDimension, addItem, addOpening, addRoom, addText, addWall, formatArea, formatLength, parseLength, roomArea, roomAtPoint, wallLength } from './planner/model.ts';
 import { catalog, categories } from './planner/catalog.js';
 import { currencies, currencyScale, formatMoney, tools } from './planner/controls.js';
-import { previewExport } from './planner/export.js';
+import { EXPORT_VIEWS, previewExport } from './planner/export.js';
 import { DrawingScene, FurnitureSymbol, drawingBounds } from './DrawingScene.jsx';
 import { rectangleInterior } from './planner/templates.ts';
 
@@ -526,31 +526,42 @@ export function Settings({ project, options, onApply, onClose }) {
   </Modal>;
 }
 
-export function ExportDialog({ project, onClose, onExport }) {
+export function ExportDialog({ project, onClose, onExport, initialFormat, initialScope }) {
   const saved = (key, fallback) => {
     try { const value = JSON.parse(localStorage.getItem('planora.export.' + key)); return value ?? fallback; }
     catch { return fallback; }
   };
-  const [format, setFormat] = useState(() => saved('format', 'pdf'));
-  const [scope, setScope] = useState(() => saved('scope', 'floor'));
+  const [format, setFormat] = useState(() => initialFormat ?? saved('format', 'pdf'));
+  const [scope, setScope] = useState(() => initialScope ?? saved('scope', 'floor'));
   const [paper, setPaper] = useState(() => saved('paper', 'a4'));
   const [orientation, setOrientation] = useState(() => saved('orientation', 'landscape'));
   const [scale, setScale] = useState(() => saved('scale', 'fit'));
   const [annotations, setAnnotations] = useState(() => saved('annotations', true));
   const [pngDpi, setPngDpi] = useState(() => saved('pngDpi', 144));
+  const [views, setViews] = useState(() => {
+    const value = saved('views', ['plan']);
+    return Array.isArray(value) ? value.filter(view => EXPORT_VIEWS.some(option => option.id === view)) : ['plan'];
+  });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     try {
-      for (const [key, value] of Object.entries({ format, scope, paper, orientation, scale, annotations, pngDpi })) {
+      for (const [key, value] of Object.entries({ format, scope, paper, orientation, scale, annotations, pngDpi, views })) {
         localStorage.setItem('planora.export.' + key, JSON.stringify(value));
       }
     } catch {}
-  }, [format, scope, paper, orientation, scale, annotations, pngDpi]);
-  const options = { format, scope, paper, orientation, scale: scale === 'fit' ? scale : Number(scale), annotations, pngDpi };
+  }, [format, scope, paper, orientation, scale, annotations, pngDpi, views]);
+  const visualFormat = ['pdf', 'svg', 'png'].includes(format);
+  const selectedViews = EXPORT_VIEWS.filter(view => views.includes(view.id));
+  const options = {
+    format, scope, paper, orientation, scale: scale === 'fit' ? scale : Number(scale),
+    annotations, pngDpi, views: selectedViews.map(view => view.id),
+  };
   let preview;
-  if (format === 'pdf') {
-    try { preview = previewExport(project, options); } catch {}
+  let previewError = '';
+  if (visualFormat) {
+    try { preview = previewExport(project, options); }
+    catch (problem) { previewError = problem.message; }
   }
   return <Modal title="Export plan" onClose={onClose}>
     <form className="fields" onSubmit={async event => {
@@ -564,57 +575,87 @@ export function ExportDialog({ project, onClose, onExport }) {
       <InlineError error={error} />
       <div className="field-grid">
         <label className="field"><span>Format</span><select value={format} onChange={event => setFormat(event.target.value)}>
-          <option value="pdf">Vector PDF</option><option value="svg">SVG drawing</option><option value="png">PNG image</option>
+          <option value="pdf">PDF</option><option value="svg">SVG drawing</option><option value="png">PNG image</option>
           <option value="csv">CSV estimate</option><option value="json">Planora project</option>
         </select></label>
         {format !== 'json' && <label className="field"><span>Floors</span><select value={scope} onChange={event => setScope(event.target.value)}>
           <option value="floor">Current floor</option><option value="project">All floors</option>
         </select></label>}
       </div>
-      {format === 'pdf' && <>
-        <p className="small muted">PDF uses technical symbols. Choose SVG or PNG to include illustrated furniture and textures.</p>
-        <div className="field-grid sheet-options">
+      {visualFormat && <>
+        <fieldset className="export-views">
+          <legend>Views to include</legend>
+          <p className="small muted">PDF adds a page for each selected view. SVG and PNG combine them in one file.</p>
+          <div className="export-view-list">
+            {EXPORT_VIEWS.map(view => <label className="export-view-row" key={view.id}>
+              <input type="checkbox" checked={views.includes(view.id)} onChange={() => setViews(current =>
+                current.includes(view.id) ? current.filter(value => value !== view.id) : [...current, view.id])} />
+              <span><strong>{view.label}</strong><small>{view.description}</small></span>
+            </label>)}
+          </div>
+        </fieldset>
+        {format === 'pdf' && <p className="small muted">PDF keeps the 2D plan vector; furnished and isometric views are image-based.</p>}
+        <div className="field-grid sheet-options export-sheet-options">
           <label className="field"><span>Paper</span><select value={paper} onChange={event => setPaper(event.target.value)}>
             <option value="a4">A4</option><option value="a3">A3</option><option value="letter">US Letter</option>
           </select></label>
           <label className="field"><span>Orientation</span><select value={orientation} onChange={event => setOrientation(event.target.value)}>
             <option value="landscape">Landscape</option><option value="portrait">Portrait</option>
           </select></label>
-          <label className="field"><span>Drawing scale</span><select value={scale} onChange={event => setScale(event.target.value)}>
-            <option value="fit">Fit to page</option><option value="20">1:20</option><option value="50">1:50</option><option value="100">1:100</option>
-          </select></label>
+          {format === 'pdf' && selectedViews.some(view => view.id !== 'isometric') && <label className="field"><span>Drawing scale</span><select value={scale} onChange={event => setScale(event.target.value)}>
+              <option value="fit">Fit to page</option><option value="20">1:20</option><option value="50">1:50</option><option value="100">1:100</option>
+            </select></label>}
         </div>
+          <InlineError error={previewError} />
         {preview && <div className="export-preview">
-          <strong>Page preview · {preview.pages.length} {preview.pages.length === 1 ? 'sheet' : 'sheets'}</strong>
-          {preview.pages.map(page => <div key={page.floorId}>
-            <ExportFloorPreview floor={project.floors.find(floor => floor.id === page.floorId)} units={project.units} />
-            <span>{page.name}</span><small>{page.fits ? Math.round(page.drawingWidthMm) + ' × ' + Math.round(page.drawingHeightMm) + ' mm drawing' : 'Drawing exceeds this sheet'}</small>
+            <strong>Sheet order ({preview.pages.length} {preview.pages.length === 1 ? 'sheet' : 'sheets'})</strong>
+          {preview.pages.map((page, index) => <div className="export-preview-sheet" key={page.floorId + ':' + page.view + ':' + index}>
+            {page.view === 'isometric'
+              ? <div className="export-isometric-placeholder" aria-hidden="true"><Box size={25} /></div>
+              : <ExportFloorPreview floor={project.floors.find(floor => floor.id === page.floorId)}
+                units={project.units} view={page.view} annotations={annotations} />}
+            <strong>{page.name}</strong>
+            <small>{page.viewLabel}{page.fits ? '' : ' · Drawing exceeds this sheet'}</small>
           </div>)}
-          <small>{scale === 'fit' ? 'Fit to page adjusts the drawing to the available paper area.' : `At 1:${scale}, 1 mm on paper represents ${scale} mm in the plan.`}</small>
+          {format === 'pdf' && <small>
+            {scale === 'fit' ? 'Fit to page adjusts plan drawings to the available paper area.' :
+              `At 1:${scale}, 1 mm on paper represents ${scale} mm in the plan.`}
+            {selectedViews.some(view => view.id === 'isometric') && ' Isometric views are not to scale.'}
+          </small>}
         </div>}
       </>}
+      {!visualFormat && <p className="small muted">CSV estimates and Planora project files contain data, not drawing views.</p>}
       {format === 'png' && <label className="field"><span>Resolution</span><select value={pngDpi} onChange={event => setPngDpi(Number(event.target.value))}>
         <option value="96">96 dpi</option><option value="144">144 dpi</option><option value="300">300 dpi</option>
       </select></label>}
-      {['pdf', 'svg', 'png'].includes(format) && <label className="checkbox-row"><input type="checkbox" checked={annotations}
-        onChange={event => setAnnotations(event.target.checked)} />Include room labels and dimensions</label>}
+      {visualFormat && selectedViews.some(view => view.id !== 'isometric') && <label className="checkbox-row"><input type="checkbox" checked={annotations}
+        onChange={event => setAnnotations(event.target.checked)} />Include room labels and dimensions in plan views</label>}
       <div className="dialog-actions"><button type="button" className="button" onClick={onClose}>Cancel</button>
-        <button type="submit" className="button primary" disabled={busy || preview?.fits === false}>{busy ? 'Exporting…' : 'Download'}</button></div>
+        <button type="submit" className="button primary" disabled={busy || (visualFormat && (!selectedViews.length || preview?.fits === false))}>
+          {busy ? 'Exporting…' : visualFormat && format === 'pdf' && preview
+            ? `Download PDF (${preview.pages.length} ${preview.pages.length === 1 ? 'sheet' : 'sheets'})` :
+            visualFormat && format !== 'pdf' && preview ? `Download combined ${format.toUpperCase()}` : 'Download'}
+        </button></div>
     </form>
   </Modal>;
 }
 
-function ExportFloorPreview({ floor, units }) {
+function ExportFloorPreview({ floor, units, view, annotations }) {
   if (!floor) return null;
-  const bounds = drawingBounds(floor, { showLabels: false, showDimensions: false });
+  const bounds = drawingBounds(floor, {
+    showLabels: view !== 'isometric' && annotations,
+    showDimensions: view !== 'isometric' && annotations,
+    showFurniture: view !== 'isometric',
+  });
   const padding = Math.max(200, Math.max(bounds.width, bounds.height) * 0.12);
   const viewBox = [bounds.minX - padding, bounds.minY - padding, bounds.width + padding * 2, bounds.height + padding * 2].join(' ');
-  return <svg className="export-floor-preview" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label={floor.name + ' page preview'}>
-    <DrawingScene furnished={false} floor={floor} units={units} showLabels={false} showDimensions={false} />
+  return <svg className="export-floor-preview" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label={floor.name + ' ' + view + ' preview'}>
+    <DrawingScene furnished={view === 'furniture'} floor={floor} units={units}
+      showLabels={annotations} showDimensions={annotations} />
   </svg>;
 }
 
-export function ShareDialog({ onClose, onExport }) {
+export function ShareDialog({ onClose, onExport, onConfigureExport }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function exportCopy(format) {
@@ -630,8 +671,8 @@ export function ShareDialog({ onClose, onExport }) {
       <button onClick={() => exportCopy('json')} disabled={busy} aria-label="Download project file">
         <FolderOpen/><span><strong>Download project file</strong>Reopen and edit in Planora</span>
       </button>
-      <button onClick={() => exportCopy('pdf')} disabled={busy} aria-label="Download PDF">
-        <Files/><span><strong>Download PDF</strong>Review or print the floor plans</span>
+      <button onClick={() => { onClose(); onConfigureExport(); }} disabled={busy} aria-label="Choose visual export options">
+        <Files/><span><strong>Choose export options</strong>Select views for an all-floor PDF or visual file</span>
       </button>
     </div>
   </Modal>;

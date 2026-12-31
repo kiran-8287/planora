@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { readFile } from 'node:fs/promises';
 
 test('create a measured room, place furniture, save, and reopen it', async ({ page }, testInfo) => {
   const errors = [];
@@ -197,4 +198,99 @@ test('room labels and placed text can be moved independently', async ({ page }) 
   await textField.fill('Entry note');
   await textField.press('Enter');
   await expect(text).toContainText('Entry note');
+});
+
+test('visual export matches the 2D, furnished, and isometric views', async ({ page }) => {
+  test.skip(page.viewportSize().width <= 700, 'isometric file export is covered by the desktop project');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Create project' }).click();
+  await page.locator('.tool-button').filter({ hasText: 'Room' }).click();
+  const roomForm = page.locator('.right-panel form');
+  await roomForm.getByLabel('Width').fill('4');
+  await roomForm.getByLabel('Depth').fill('3');
+  await roomForm.getByRole('button', { name: 'Add room' }).click();
+  await page.getByRole('searchbox', { name: 'Search furniture' }).fill('Bed');
+  await page.locator('.catalog-tile').first().click();
+  const placement = page.locator('.right-panel form');
+  await placement.getByLabel('X').fill('0');
+  await placement.getByLabel('Y').fill('0');
+  await placement.getByRole('button', { name: 'Place object' }).click();
+
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export plan' });
+  const accessibility = await new AxeBuilder({ page }).include('dialog').analyze();
+  expect(accessibility.violations).toEqual([]);
+  await dialog.getByRole('checkbox', { name: /Furnished view/ }).check();
+  await dialog.getByRole('checkbox', { name: /Isometric cutaway/ }).check();
+  const downloadPromise = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Download PDF (3 sheets)' }).click();
+  const download = await downloadPromise;
+  const pdf = await readFile(await download.path());
+  const contents = pdf.toString('latin1');
+  expect(contents).toContain('/Count 3');
+  expect((contents.match(/\/Subtype \/Image/g) || [])).toHaveLength(2);
+  expect(contents).toContain('/Filter /DCTDecode');
+  expect(contents).toContain('(Furnished view)');
+  expect(contents).toContain('(Isometric cutaway)');
+
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const reopened = page.getByRole('dialog', { name: 'Export plan' });
+  await reopened.getByLabel('Format').selectOption('csv');
+  await expect(reopened.getByRole('group', { name: 'Views to include' })).toHaveCount(0);
+  await expect(reopened.getByText('CSV estimates and Planora project files contain data, not drawing views.')).toBeVisible();
+  await reopened.getByLabel('Format').selectOption('svg');
+  const svgDownloadPromise = page.waitForEvent('download');
+  await reopened.getByRole('button', { name: 'Download combined SVG' }).click();
+  const svgDownload = await svgDownloadPromise;
+  const svg = await readFile(await svgDownload.path(), 'utf8');
+  expect(svg).toContain('2D plan');
+  expect(svg).toContain('Furnished view');
+  expect(svg).toContain('Isometric cutaway');
+  expect(svg).toContain('data:image/jpeg;base64');
+  const symbolCounts = await page.evaluate(markup => {
+    const document = new DOMParser().parseFromString(markup, 'image/svg+xml');
+    return [...document.documentElement.children]
+      .filter(element => element.tagName.toLowerCase() === 'g')
+      .map(sheet => ({
+        label: sheet.textContent,
+        symbols: sheet.querySelectorAll('circle,line,path,polygon,rect').length,
+        illustrated: Boolean(sheet.querySelector('filter feDropShadow')),
+      }));
+  }, svg);
+  const planSymbols = symbolCounts.find(sheet => sheet.label.includes('2D plan'))?.symbols ?? 0;
+  const furnished = symbolCounts.find(sheet => sheet.label.includes('Furnished view'));
+  const furnitureSymbols = furnished?.symbols ?? 0;
+  expect(furnitureSymbols).toBeGreaterThan(planSymbols);
+  expect(furnished?.illustrated).toBe(true);
+  expect(symbolCounts.find(sheet => sheet.label.includes('2D plan'))?.illustrated).toBe(false);
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const pngDialog = page.getByRole('dialog', { name: 'Export plan' });
+  await pngDialog.getByLabel('Format').selectOption('png');
+  const pngDownloadPromise = page.waitForEvent('download');
+  await pngDialog.getByRole('button', { name: 'Download combined PNG' }).click();
+  const pngDownload = await pngDownloadPromise;
+  const png = await readFile(await pngDownload.path());
+  expect(png.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+
+  await page.getByRole('button', { name: 'Share' }).click();
+  await page.getByRole('button', { name: 'Choose visual export options' }).click();
+  const shareExport = page.getByRole('dialog', { name: 'Export plan' });
+  await expect(shareExport.getByLabel('Format')).toHaveValue('pdf');
+  await expect(shareExport.getByLabel('Floors')).toHaveValue('project');
+});
+
+test('mobile export dialog keeps all view choices usable without horizontal overflow', async ({ page }) => {
+  test.skip(page.viewportSize().width > 700, 'mobile export layout is covered by the mobile project');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Create project' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export plan' });
+  for (const label of [/^2D plan/, /^Furnished view/, /^Isometric cutaway/]) {
+    await expect(dialog.getByRole('checkbox', { name: label })).toBeVisible();
+  }
+  expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  const accessibility = await new AxeBuilder({ page }).include('dialog').analyze();
+  expect(accessibility.violations).toEqual([]);
 });
