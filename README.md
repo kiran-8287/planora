@@ -1,73 +1,121 @@
 # Planora
 
-Planora is a browser based 2D room planner for drawing measured floor plans, editing connected walls and openings, placing furniture, managing multiple floors, and exporting plan documents.
+**Plan your room before you move the furniture.**
 
-## Start locally
+Planora is a browser-based room planner for drawing measured floor plans, trying furniture layouts, and comparing a flat plan with furnished and isometric views. Build a room from scratch or start from a template; dimensions and room areas update as the plan changes.
 
-Requires Node.js 20.19 or newer.
+![Planora's landing page with an interactive furnished apartment preview](./marketing/screenshots/01-home-hero.png)
+
+## Product tour
+
+### Choose a starting point
+
+Start with a blank canvas, a complete apartment, or a single-room template. Apartment layouts include alternate styles, room sizes, and a preview before you create the project.
+
+![Template browser showing apartment and room layouts](./marketing/screenshots/02-templates.png)
+
+### Keep projects on hand
+
+Saved plans appear in the project library with a floor-plan thumbnail, floor count, and total area. Open a plan to continue editing or duplicate it to explore another layout.
+
+![Project library with saved floor plans](./marketing/screenshots/08-project-library.png)
+
+### Draw and furnish in one workspace
+
+The editor brings the plan, furniture library, floor list, drawing tools, and room properties together. The sample apartment below is in **Furnished** mode, with room finishes and illustrated furniture.
+
+![Furnished room-planning workspace with its furniture library and properties panel](./marketing/screenshots/04-editor-furnished.png)
+
+Switch views without changing the plan:
+
+- **2D plan** shows measured walls, openings, labels, and technical furniture symbols.
+- **Furnished** shows room finishes and illustrated furniture.
+- **Isometric** gives a three-dimensional cutaway for reviewing the layout.
+
+![2D plan with measurements and technical furniture symbols](./marketing/screenshots/05-editor-2d-plan.png)
+
+![Isometric room view with cutaway and camera controls](./marketing/screenshots/06-editor-isometric.png)
+
+### Estimate and export
+
+Add item prices to see a project total, filter costs by floor or room, and export a schedule. Visual exports can include the 2D plan, Furnished view, and Isometric view. PDF creates a sheet for each selected view; SVG and PNG combine them.
+
+![Room-filtered cost estimate with example item prices](./marketing/screenshots/09-cost-estimate.png)
+
+![Export options with all three drawing views selected](./marketing/screenshots/07-export-options.png)
+
+CSV exports the cost schedule. Planora JSON keeps an editable project copy.
+
+### See how the plan comes together
+
+The landing page's interactive walkthrough demonstrates measured drawing, openings, furniture placement, and sharing.
+
+![Interactive how-it-works walkthrough](./marketing/screenshots/03-how-it-works.png)
+
+## Run Planora locally
+
+### Requirements
+
+- Node.js 20.19 or newer
+- npm
+
+### Clone and install
 
 ```sh
-npm run install:all
+git clone https://github.com/kiran-8287/planora.git
+cd planora
+npm ci --prefix backend
+npm ci --prefix frontend
 npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The editor works without an account or a network connection after the app loads. Projects are saved in the browser's IndexedDB on that device. Clearing browser data removes local projects, so export a `.planora.json` copy for backup or transfer.
-
-The root start command also starts the loopback legacy layout API on port 5050. Planora does not use that API for current project saves; the project library offers an explicit import action for designs stored by the older application. Keep the API on loopback unless you configure its authorization and allowed origins for a trusted environment.
-
-You can run either package on its own:
+Open [http://localhost:3000](http://localhost:3000). The root start command runs the Vite development server and a loopback legacy layout API on port 5050. To start only the frontend, run:
 
 ```sh
-npm ci --prefix frontend
 npm run dev --prefix frontend
 ```
 
-```sh
-npm ci --prefix backend
-npm start --prefix backend
-```
+Current projects are stored in the browser's IndexedDB on that device; the backend is not used for normal project saves. The service worker caches the app after its first online load so it can be reopened offline. Export a `.planora.json` file to back up or move a project. Planora does not currently provide accounts, hosted storage, or live collaboration.
 
-## Planner features
-
-- Create blank plans or start from apartment, studio, and room templates.
-- Draw connected walls and rooms, host doors and windows on walls, and add persistent dimensions or temporary measurements.
-- Search and filter the furniture catalog, place items by clicking or dragging, then edit position, size, rotation, elevation, room assignment, lock, visibility, grouping, and draw order.
-- Work across named floors with duplicate, reorder, reference floor, and floor-specific undo and redo.
-- Set metric or imperial display, snapping, grid spacing, north angle, precision, and project currency.
-- Estimate costs by floor or room and export a CSV schedule.
-- Export the 2D plan, illustrated furnished view, and optional isometric view as PDF sheets or combined SVG/PNG files; also export CSV schedules and portable project JSON.
-- Continue editing offline after the app has been cached. Save conflicts and recoverable edits are surfaced in the project library.
-
-The blue, slate, and white interface keeps the original palette. User projects, favorites, and view preferences remain local to the browser. Account login, hosted collaboration, and live shared editing are not currently provided; use the portable project file to share editable plans.
+The API on port 5050 supports importing layouts from the older application. Keep it on loopback unless you configure authorization and allowed origins for a trusted environment.
 
 ## Checks
 
+Run backend and frontend tests, including the frontend typecheck:
+
 ```sh
 npm test
+```
+
+Build the production frontend and audit dependencies:
+
+```sh
 npm run build
 npm run audit
 ```
 
-Run the Chromium desktop and mobile browser checks with:
+Run the desktop and mobile browser tests with Chromium installed:
 
 ```sh
 npx playwright install chromium
 npm run test:e2e
 ```
 
-The browser checks include desktop/mobile workflows, automated WCAG 2.1 AA scans, and a production-build offline reopen smoke test. Run the production smoke test after building:
+Run the production offline smoke test after building:
 
 ```sh
 npm run build --prefix frontend
 npm run test:e2e:production --prefix frontend
 ```
 
-Playwright screenshots, traces, and reports are written under the ignored `frontend/test-results/` directory. The GitHub Actions workflow runs backend and planner tests, production build, dependency audits, and both browser suites before publishing the static app to GitHub Pages.
+GitHub Actions runs the checks and deploys `frontend/dist` to GitHub Pages.
 
 ## Project layout
 
-- `frontend/src/planner/model.ts` and related modules: versioned plan model, geometry, validation, templates, local storage, recovery, and export.
-- `frontend/src/PlanCanvas.jsx` and `DrawingScene.jsx`: interactive canvas and shared SVG drawing scene used by exports.
-- `frontend/src/Editor.jsx`, `PlannerPanels.jsx`, and `ProjectHome.jsx`: editing workspace, inspectors, project library, and dialogs.
-- `backend/server.js`: loopback legacy layout API for importing older saved layouts.
-- `PLANORA_PROJECT_GUIDE.md`: product overview, implemented features, architecture, data flow, storage, API, and development commands.
+- `frontend/src/` — React interface, drawing canvas, furniture illustrations, and isometric view.
+- `frontend/src/planner/` — plan model, geometry, validation, templates, local storage, and exports.
+- `frontend/e2e/` — desktop/mobile browser tests and offline smoke tests.
+- `backend/server.js` — loopback legacy layout API.
+- `scripts/start-dev.js` — starts the local frontend and legacy API.
+- `marketing/screenshots/` — README product-tour screenshots.
+- [PLANORA_PROJECT_GUIDE.md](./PLANORA_PROJECT_GUIDE.md) — architecture, data flow, storage, API, and feature details.

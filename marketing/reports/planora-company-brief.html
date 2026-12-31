@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Planora | Company and Technical Brief</title>
+  <style>
+    @font-face {
+      font-family: "Bricolage Grotesque";
+      src: url("../../frontend/node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");
+      font-style: normal;
+      font-weight: 200 800;
+      font-display: swap;
+    }
+    :root {
+      --ink: #20221f;
+      --muted: #5d665e;
+      --paper: #fffdf7;
+      --line: #deddd1;
+      --yellow: #ffdb59;
+      --green: #1d4036;
+      --mint: #dcebe4;
+      --sand: #f4f0e4;
+      --blue: #dce8ee;
+      color: var(--ink);
+      font-family: "Bricolage Grotesque", "Segoe UI", Arial, sans-serif;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #e9e8e0; }
+    body { font-size: 10.2pt; line-height: 1.42; }
+    .sheet {
+      position: relative;
+      width: 210mm;
+      height: 297mm;
+      margin: 10mm auto;
+      padding: 16mm 17mm 17mm;
+      overflow: hidden;
+      background: var(--paper);
+      box-shadow: 0 8px 28px #18231e1a;
+      break-after: page;
+      page-break-after: always;
+    }
+    .sheet:last-child { break-after: auto; page-break-after: auto; }
+    .topline, .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8mm;
+      color: var(--muted);
+      font-size: 8pt;
+    }
+    .topline { border-bottom: 1px solid var(--line); padding-bottom: 3mm; }
+    .footer {
+      position: absolute;
+      right: 17mm;
+      bottom: 8mm;
+      left: 17mm;
+      padding-top: 2.5mm;
+      border-top: 1px solid var(--line);
+      letter-spacing: .02em;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 2.5mm; color: var(--ink); font-weight: 750; }
+    .brand-mark {
+      display: inline-grid;
+      width: 8mm;
+      height: 8mm;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--yellow);
+      font-size: 13pt;
+      line-height: 1;
+    }
+    .eyebrow { margin: 0 0 3mm; color: var(--green); font-size: 8.5pt; font-weight: 700; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 5mm; font-size: 33pt; line-height: 1.02; letter-spacing: -.045em; }
+    h2 { margin-bottom: 4mm; font-size: 22pt; line-height: 1.08; letter-spacing: -.035em; }
+    h3 { margin-bottom: 2mm; font-size: 12pt; line-height: 1.2; }
+    p { margin-bottom: 3mm; }
+    .lead { max-width: 162mm; color: #39443d; font-size: 13pt; line-height: 1.38; }
+    .muted { color: var(--muted); }
+    .small { font-size: 8.5pt; }
+    .tiny { font-size: 7.5pt; }
+    .rule { height: 1px; margin: 5mm 0; background: var(--line); }
+    .section-head { margin: 8mm 0 5mm; }
+    .section-head .eyebrow { margin-bottom: 2mm; }
+    .callout {
+      padding: 5mm 6mm;
+      border-left: 2mm solid var(--yellow);
+      background: var(--sand);
+    }
+    .dark-callout { color: #fffdf4; background: var(--green); }
+    .dark-callout strong { color: var(--yellow); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; }
+    .metric {
+      min-height: 27mm;
+      padding: 4mm;
+      border-top: 1.2mm solid var(--yellow);
+      background: var(--sand);
+    }
+    .metric strong { display: block; margin-bottom: 1mm; font-size: 19pt; line-height: 1; }
+    .metric span { color: var(--muted); font-size: 8.2pt; }
+    .mini {
+      min-height: 29mm;
+      padding: 4mm;
+      border: 1px solid var(--line);
+      background: #fffefa;
+    }
+    .mini p { margin-bottom: 0; color: var(--muted); font-size: 8.4pt; }
+    .mini .mark { display: inline-grid; width: 7mm; height: 7mm; margin-bottom: 2mm; place-items: center; background: var(--mint); color: var(--green); font-weight: 800; }
+    figure { margin: 0; }
+    figure img { display: block; width: 100%; object-fit: cover; border: 1px solid var(--line); }
+    figcaption { margin-top: 2mm; color: var(--muted); font-size: 8pt; }
+    .hero-shot { height: 98mm; object-position: center top; }
+    .template-shot { height: 82mm; object-position: center; }
+    .mode-shot { height: 57mm; object-position: center top; }
+    .mode-wide { height: 59mm; width: 100%; object-fit: contain; object-position: center; }
+    .iso-shot { height: 111mm; object-position: center top; }
+    .export-shot { width: 118mm; height: 82mm; margin: 0 auto; object-fit: contain; }
+    .cover { padding-top: 13mm; }
+    .pitch-page .section-head { margin-top: 5mm; margin-bottom: 3mm; }
+    .cover-head {
+      margin: -13mm -17mm 0;
+      padding: 8mm 17mm 9mm;
+      background: var(--yellow);
+    }
+    .cover-head .topline { border-color: #20221f2e; color: #34372f; }
+    .cover-main { padding-top: 11mm; }
+    .cover h1 { max-width: 160mm; font-size: 39pt; }
+    .cover-meta { display: flex; gap: 6mm; margin: 4mm 0 6mm; color: var(--muted); font-size: 8.5pt; }
+    .cover-pitch { display: grid; grid-template-columns: 32mm 1fr; gap: 5mm; margin-top: 7mm; padding: 5mm; background: var(--green); color: white; }
+    .cover-pitch b { color: var(--yellow); }
+    .cover-pitch p { margin: 0; font-size: 11pt; }
+    .cover-bottom { display: flex; justify-content: space-between; margin-top: 5mm; color: var(--muted); font-size: 8pt; }
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 5mm 0; }
+    .step { padding: 3mm; border-top: 1mm solid var(--green); background: var(--sand); }
+    .step b { display: block; margin-bottom: 1mm; font-size: 9pt; }
+    .step span { color: var(--muted); font-size: 7.6pt; }
+    .architect {
+      display: grid;
+      grid-template-columns: 1fr 10mm 1fr 10mm 1fr;
+      align-items: stretch;
+      gap: 2mm;
+      margin: 7mm 0 5mm;
+    }
+    .node { min-height: 27mm; padding: 4mm; border: 1px solid var(--line); background: #fffefa; }
+    .node strong { display: block; margin-bottom: 1.5mm; color: var(--green); font-size: 10pt; }
+    .node span { color: var(--muted); font-size: 8pt; }
+    .arrow { display: grid; place-items: center; color: var(--green); font-size: 18pt; }
+    .storage-row { display: grid; grid-template-columns: 1fr 12mm 1fr 12mm 1fr; align-items: center; margin: 5mm 0; }
+    .storage-node { min-height: 23mm; padding: 3mm; border: 1px solid var(--line); background: var(--sand); text-align: center; }
+    .storage-node strong { display: block; font-size: 9pt; }
+    .storage-node span { color: var(--muted); font-size: 7.5pt; }
+    .flow-arrow { text-align: center; color: var(--green); font-size: 15pt; }
+    table { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; font-size: 8.5pt; }
+    th { padding: 2.5mm; color: white; background: var(--green); text-align: left; font-weight: 650; }
+    td { padding: 2.4mm 2.5mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+    tr:nth-child(even) td { background: #f7f5ed; }
+    code, pre { font-family: "Cascadia Code", Consolas, monospace; }
+    code { color: #234a3e; font-size: .9em; }
+    pre {
+      margin: 0;
+      padding: 4mm;
+      overflow: hidden;
+      border-left: 1mm solid var(--yellow);
+      background: #f4f1e8;
+      color: #25332c;
+      font-size: 7.6pt;
+      line-height: 1.45;
+    }
+    ul { margin: 2mm 0 3mm; padding-left: 5mm; }
+    li { margin-bottom: 1.4mm; }
+    .list-tight li { margin-bottom: .8mm; }
+    .tag { display: inline-block; margin: 0 1mm 1.5mm 0; padding: 1mm 2.4mm; border: 1px solid var(--line); color: var(--green); font-size: 7.5pt; }
+    .highlight { color: var(--green); font-weight: 700; }
+    .limit { padding: 3.5mm 4mm; border: 1px solid #e2d7ae; background: #fff8dc; }
+    .dark-band { padding: 5mm; background: var(--green); color: white; }
+    .dark-band h3 { color: var(--yellow); }
+    .dark-band p:last-child { margin-bottom: 0; }
+    .link { color: var(--green); text-decoration: underline; text-underline-offset: 2px; }
+    .repo { display: block; margin-top: 2mm; font-size: 8pt; }
+    .avoid-break { break-inside: avoid; page-break-inside: avoid; }
+    @page { size: A4; margin: 0; }
+    @media print {
+      html, body { width: 210mm; background: white; }
+      .sheet { margin: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <section class="sheet cover">
+    <div class="cover-head">
+      <div class="topline">
+        <div class="brand"><span class="brand-mark">P</span><span>Planora</span></div>
+        <span>Company overview · Product and technical brief</span>
+      </div>
+    </div>
+    <div class="cover-main">
+      <p class="eyebrow">A room planner built around real dimensions</p>
+      <h1>See the room before you move into it.</h1>
+      <p class="lead">Planora turns room measurements into a floor plan people can furnish, review in 3D-style perspective, cost, and carry forward as a project file.</p>
+      <div class="cover-meta"><span>Product + architecture</span><span>Current implementation snapshot</span><span>31 December 2026</span></div>
+      <figure>
+        <img class="hero-shot" src="../screenshots/01-home-hero.png" alt="Planora home screen with an interactive apartment preview">
+      </figure>
+      <div class="cover-pitch">
+        <b>The pitch</b>
+        <p>Help customers test how a room can work before they buy, move, or configure furniture—with measured 2D planning, a finished-room view, and a portable design they can share.</p>
+      </div>
+      <div class="cover-bottom"><span>Prepared for product, technology, and partnership review</span><span>planora web application</span></div>
+    </div>
+    <div class="footer"><span>PLANORA · COMPANY BRIEF</span><span>01 / 09</span></div>
+  </section>
+
+  <section class="sheet">
+    <div class="topline"><span class="brand"><span class="brand-mark">P</span> Planora</span><span>Executive brief</span></div>
+    <div class="section-head">
+      <p class="eyebrow">01 · The product</p>
+      <h2>A practical planning experience, from outline to furnished room.</h2>
+    </div>
+    <p class="lead">Planora is a browser-based room and floor-plan planner. It combines measured drawing, furniture placement, room visualization, cost estimates, and export in one workflow.</p>
+    <div class="grid-3" style="margin:6mm 0">
+      <div class="metric"><strong>3</strong><span>editor views: 2D plan, Furnished, and Isometric</span></div>
+      <div class="metric"><strong>5</strong><span>export formats: PDF, SVG, PNG, CSV, and Planora JSON</span></div>
+      <div class="metric"><strong>Local-first</strong><span>current projects stay in the user's browser storage</span></div>
+    </div>
+    <div class="grid-2">
+      <div>
+        <h3>What it does today</h3>
+        <ul>
+          <li>Draw connected walls and rooms to scale; add doors, windows, dimensions, and notes.</li>
+          <li>Place and arrange catalog furniture, assign rooms, and review fit constraints.</li>
+          <li>Organize named floors, use starter layouts, and estimate item costs.</li>
+          <li>Switch between technical 2D symbols, an illustrated furnished scene, and an isometric preview.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Where it may fit</h3>
+        <p>Potential settings include furniture and home-improvement retail, interior-design services, property platforms, and customer self-service planning. These are partnership opportunities—not current integrations or validated commercial outcomes.</p>
+        <div class="callout small"><strong>Current boundary</strong><br>Planora is a working browser app, not a CAD/BIM package. The isometric view is a visual preview, not a construction model.</div>
+      </div>
+    </div>
+    <div class="rule"></div>
+    <div class="grid-3">
+      <div class="mini"><span class="mark">01</span><h3>Measure</h3><p>Room geometry, dimensions, areas, and openings are represented in model data.</p></div>
+      <div class="mini"><span class="mark">02</span><h3>Visualize</h3><p>The same plan can be reviewed as a technical drawing, furnished scene, or isometric view.</p></div>
+      <div class="mini"><span class="mark">03</span><h3>Take it with you</h3><p>Export an editable project file or a document suitable for review and handoff.</p></div>
+    </div>
+    <div class="footer"><span>PLANORA · PRODUCT OVERVIEW</span><span>02 / 09</span></div>
+  </section>
+
+  <section class="sheet">
+    <div class="topline"><span class="brand"><span class="brand-mark">P</span> Planora</span><span>Product experience</span></div>
+    <div class="section-head">
+      <p class="eyebrow">02 · User journey</p>
+      <h2>Start from a template. Refine the plan. Compare the views.</h2>
+    </div>
+    <div class="steps">
+      <div class="step"><b>Choose</b><span>Start blank or choose an apartment, studio, or room layout.</span></div>
+      <div class="step"><b>Draw</b><span>Connect walls, size rooms, and place doors or windows.</span></div>
+      <div class="step"><b>Arrange</b><span>Place furniture and adjust position, size, and rotation.</span></div>
+      <div class="step"><b>Review</b><span>Compare views, estimate costs, and export the result.</span></div>
+    </div>
+    <figure class="avoid-break">
+      <img class="template-shot" src="../screenshots/02-templates.png" alt="Planora apartment and room template browser">
+      <figcaption>Built-in apartment and room starters include preview geometry and floor-area context.</figcaption>
+    </figure>
+    <div class="grid-2" style="margin-top:6mm">
+      <div>
+        <h3>Measured editing</h3>
+        <ul class="list-tight">
+          <li>Wall networks, shared room edges, hosted openings, and persistent dimensions.</li>
+          <li>Furniture placement checks rotated footprints and supported wall-mounted items.</li>
+          <li>Room labels, areas, floor management, snapping, alignment guides, and undo/redo.</li>
+          <li>Layout review can identify rooms disconnected from an exterior entrance.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Three views of the same plan</h3>
+        <p><b>2D plan:</b> measured linework and technical furniture symbols.</p>
+        <p><b>Furnished:</b> room finishes, illustrated furniture, and shadows.</p>
+        <p><b>Isometric:</b> Three.js visual preview with cutaway controls.</p>
+        <div class="limit small"><b>Not a compliance tool.</b> Fit checks and layout review do not establish building-code, accessibility, or structural compliance.</div>
+      </div>
+    </div>
+    <div class="footer"><span>PLANORA · USER WORKFLOW</span><span>03 / 09</span></div>
+  </section>
+
+  <section class="sheet">
+    <div class="topline"><span class="brand"><span class="brand-mark">P</span> Planora</span><span>Three views, one project</span></div>
+    <div class="section-head">
+      <p class="eyebrow">03 · Visual review</p>
+      <h2>One plan. Three ways to understand it.</h2>
+      <p class="muted">The view changes the representation, not the underlying project geometry. Users can move between technical linework, a finished-room illustration, and a 3D-style cutaway.</p>
+    </div>
+    <div class="grid-2">
+      <figure>
+        <img class="mode-shot" src="../screenshots/05-editor-2d-plan.png" alt="Editor in 2D plan mode">
+        <figcaption><b>2D plan.</b> Measured walls and openings with technical furniture symbols.</figcaption>
+      </figure>
+      <figure>
+        <img class="mode-shot" src="../screenshots/04-editor-furnished.png" alt="Editor in Furnished mode">
+        <figcaption><b>Furnished.</b> The same layout with room finishes, furniture illustration, and shadows.</figcaption>
+      </figure>
+    </div>
+    <div class="rule"></div>
+    <div class="grid-2" style="align-items:center">
+      <div>
+        <h3>Isometric review</h3>
+        <p>The isometric mode uses a Three.js scene to present furniture, floor surfaces, openings, and walls from an adjustable camera. Cutaway, full-wall, and low-wall presentations support visual review.</p>
+        <div class="limit small"><b>Scope:</b> this is a planning visualization. It is not a dimensioned 3D model, BIM exchange format, or source of construction documentation.</div>
+      </div>
+      <figure>
+        <img class="mode-wide" src="../screenshots/06-editor-isometric.png" alt="Isometric cutaway view of a furnished apartment">
+        <figcaption>Isometric cutaway of the sample apartment.</figcaption>
+      </figure>
+    </div>
+    <div class="callout small" style="margin-top:7mm"><b>Shared model:</b> room geometry, item placement, dimensions, and project data remain the same as users switch views or export selected views.</div>
+    <div class="footer"><span>PLANORA · VISUAL MODES</span><span>04 / 09</span></div>
+  </section>
+
+  <section class="sheet">
+    <div class="topline"><span class="brand"><span class="brand-mark">P</span> Planora</span><span>Application architecture</span></div>
+    <div class="section-head">
+      <p class="eyebrow">04 · Technical foundation</p>
+      <h2>A browser application with a typed planning core.</h2>
+      <p class="muted">The browser hosts the interface, drawing interactions, model validation, local project store, and export pipeline. A small Express service remains for legacy layout compatibility.</p>
+    </div>
+    <div class="architect">
+      <div class="node"><strong>Browser UI</strong><span>React 18 · JSX · CSS<br>SVG canvas · Three.js preview</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><strong>Planner core</strong><span>TypeScript model<br>Geometry · validation · templates</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><strong>Browser services</strong><span>IndexedDB · recovery<br>PDF/SVG/PNG/CSV/JSON</span></div>
+    </div>
+    <div class="callout small" style="margin-bottom:5mm"><b>Optional compatibility path:</b> the development proxy forwards legacy requests to Express on <code>127.0.0.1:5050</code>. This path is not used for current project saves and is not part of the static GitHub Pages deployment.</div>
+    <h3>Technology stack</h3>
+    <table>
+      <thead><tr><th>Layer</th><th>Implementation</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td>Frontend</td><td>React 18.3, JavaScript/JSX, CSS</td><td>Projects home, editor, panels, dialogs, and user interactions.</td></tr>
+        <tr><td>Planner model</td><td>TypeScript</td><td>Typed project entities, geometry operations, validation, and starter layouts.</td></tr>
+        <tr><td>Canvas / rendering</td><td>SVG, React, Three.js 0.180</td><td>Interactive 2D drawing, illustrated scene, and isometric visualization.</td></tr>
+        <tr><td>Build</td><td>Vite 8.4</td><td>Development server, module bundling, and static production output.</td></tr>
+        <tr><td>Legacy service</td><td>Node.js, Express 5, CORS</td><td>Compatibility API for older server-stored layout files.</td></tr>
+        <tr><td>Quality checks</td><td>Node test runner, TypeScript, Playwright, axe-core</td><td>Model/export tests, type checks, desktop/mobile workflows, and accessibility scans.</td></tr>
+      </tbody>
+    </table>
+    <h3>Responsibility boundaries</h3>
+    <div class="grid-3">
+      <div class="mini"><h3>Editor shell</h3><p><code>App.jsx</code> routes between project library and open plan; <code>Editor.jsx</code> coordinates tools, panels, history, and dialogs.</p></div>
+      <div class="mini"><h3>Drawing surface</h3><p><code>PlanCanvas.jsx</code> translates pointer actions into model-space edits; <code>DrawingScene.jsx</code> is shared by canvas and exports.</p></div>
+      <div class="mini"><h3>Planner modules</h3><p><code>frontend/src/planner/</code> contains model, geometry, storage, templates, recovery, and export code.</p></div>
+    </div>
+    <div class="footer"><span>PLANORA · ARCHITECTURE</span><span>05 / 09</span></div>
+  </section>
+
+  <section class="sheet">
+    <div class="topline"><span class="brand"><span class="brand-mark">P</span> Planora</span><span>Project data and storage</span></div>
+    <div class="section-head">
+      <p class="eyebrow">05 · Data lifecycle</p>
+      <h2>Plans are structured data—not canvas screenshots.</h2>
+      <p class="muted">Geometry is stored independently from the current view, so edits, validation, history, and exports work against the same project model.</p>
+    </div>
+    <div class="grid-2">
+      <div>
+        <h3>Project shape</h3>
+        <pre>{
+  "schemaVersion": 1,
+  "id": "project-id",
+  "units": "metric",
+  "currency": "USD",
+  "activeFloorId": "floor-id",
+  "floors": [{
+    "walls": [],
+    "rooms": [],
+    "openings": [],
+    "items": [],
+    "dimensions": [],
+    "texts": []
+  }]
+}</pre>
+      </div>
+      <div>
+        <h3>Model conventions</h3>
+        <ul class="list-tight">
+          <li>Coordinates, dimensions, room boundaries, and furniture sizes are stored in millimetres.</li>
+          <li>Metric or imperial settings change entry/display formatting, not saved geometry.</li>
+          <li>Floors contain walls, rooms, openings, items, dimensions, and notes.</li>
+          <li>Door/window openings reference a host wall and offset; dimensions can reference model entities.</li>
+          <li>Furniture records include position, footprint, rotation, finish, room assignment, visibility/lock state, and optional cost.</li>
+        </ul>
+      </div>
+    </div>
+    <h3 style="margin-top:7mm">Save and recovery flow</h3>
+    <div class="storage-row">
+      <div class="storage-node"><strong>1 · Edit</strong><span>Model transaction</span></div>
+      <div class="flow-arrow">→</div>
+      <div class="storage-node"><strong>2 · Debounce</strong><span>450 ms after edits</span></div>
+      <div class="flow-arrow">→</div>
+      <div class="storage-node"><strong>3 · IndexedDB</strong><span>Recovery snapshot, then project revision</span></div>
+    </div>
+    <div class="grid-2">
+      <div class="mini">
+        <h3>Browser database</h3>
+        <p><code>planora-projects</code> contains <code>projects</code> and <code>recoveries</code> object stores. Revision checks detect conflicts across tabs instead of silently replacing a newer save.</p>
+      </div>
+      <div class="mini">
+        <h3>Other browser state</h3>
+        <p>localStorage holds catalog favorites, view preferences, and the older <code>roomplanner_layouts</code> library key. It is not a cloud backup.</p>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top:4mm">
+      <div class="callout small"><b>Portable copy:</b> Planora JSON is the editable project format. Import creates a new local copy with a new project id. The import/share payload limit is 10 MB.</div>
+      <div class="limit small"><b>Operational implication:</b> the browser profile and site origin are the storage boundary. Clearing site data can remove saved plans; users should export backups before clearing browser storage or changing devices.</div>
+    </div>
+    <div class="footer"><span>PLANORA · DATA AND STORAGE</span><span>06 / 09</span></div>
+  </section>
+
+  <section class="sheet">
+    <div class="topline"><span class="brand"><span class="brand-mark">P</span> Planora</span><span>Service, privacy, and security</span></div>
+    <div class="section-head">
+      <p class="eyebrow">06 · Network boundary</p>
+      <h2>Local-first today; the legacy API is intentionally separate.</h2>
+    </div>
+    <div class="grid-2">
+      <div>
+        <h3>Current project storage</h3>
+        <p>Normal editor saves go to IndexedDB in the user's browser. The deployed static site does not provide identity, tenant isolation, server-side project storage, or cross-device synchronization.</p>
+        <h3>Offline behavior</h3>
+        <p>In production, a service worker caches the app shell and same-origin build assets after an online load. It does not sync project content or make network APIs available offline.</p>
+        <h3>Third-party requests</h3>
+        <p>The HTML shell loads Inter and JetBrains Mono from Google Fonts. Project data is not part of those font requests; bundled/local font fallbacks remain available if remote fonts cannot load.</p>
+      </div>
+      <div class="dark-band">
+        <h3>Important deployment boundary</h3>
+        <p>The GitHub Pages workflow publishes <code>frontend/dist</code> only. The Express process is not deployed with the static app. Enabling hosted projects would require a separate service, identity and access model, durable database, backup policy, and operational ownership.</p>
+      </div>
+    </div>
+    <h3 style="margin-top:7mm">Legacy layout API</h3>
+    <table>
+      <thead><tr><th>Detail</th><th>Current behavior</th></tr></thead>
+      <tbody>
+        <tr><td>Runtime</td><td>Node.js / Express service, defaults to <code>127.0.0.1:5050</code>.</td></tr>
+        <tr><td>Routes</td><td><code>GET /api/health</code>; list, create/update, fetch, and delete under <code>/api/layouts</code>.</td></tr>
+        <tr><td>Persistence</td><td>JSON files under <code>backend/data/layouts</code>; atomic file writes and per-id write serialization.</td></tr>
+        <tr><td>Safeguards</td><td>10 MB request/file limit, validated ids and project shapes, revision/ETag conflict checks, loopback-only default access.</td></tr>
+        <tr><td>Network exposure</td><td>A non-loopback bind requires a bearer token. Configure allowed origins deliberately; do not expose the compatibility service without an access-control review.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout small">
+      <b>Security posture:</b> the current architecture reduces server-side exposure for current projects because those records stay in the browser. This brief is not a penetration test, threat-model sign-off, privacy certification, or enterprise security assessment. Networked deployment and customer data integrations require a dedicated review.
+    </div>
+    <div class="footer"><span>PLANORA · NETWORK BOUNDARIES</span><span>07 / 09</span></div>
+  </section>
+
+  <section class="sheet">
+    <div class="topline"><span class="brand"><span class="brand-mark">P</span> Planora</span><span>Exports, delivery, and validation</span></div>
+    <div class="section-head">
+      <p class="eyebrow">07 · Handoff and operations</p>
+      <h2>Designed to move a plan from exploration to review.</h2>
+    </div>
+    <figure>
+      <img class="export-shot" src="../screenshots/07-export-options.png" alt="Export dialog with plan, furnished, and isometric views selected">
+      <figcaption>The export dialog previews sheet order and lets users choose the views to include.</figcaption>
+    </figure>
+    <table style="margin-top:4mm">
+      <thead><tr><th>Format</th><th>Current output</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>PDF</td><td>One sheet per selected floor and view.</td><td>2D plan pages are vector; furnished and isometric pages are embedded images.</td></tr>
+        <tr><td>SVG</td><td>Combined floor/view sheet.</td><td>Plan views are vector; isometric output is an embedded image.</td></tr>
+        <tr><td>PNG</td><td>Combined raster sheet.</td><td>Selectable 96, 144, or 300 dpi.</td></tr>
+        <tr><td>CSV</td><td>Item-cost schedule.</td><td>Floor, room, item, currency, unit cost, subtotal, and pricing status.</td></tr>
+        <tr><td>Planora JSON</td><td>Editable project data.</td><td>Portable project copy; not a hosted collaboration link.</td></tr>
+      </tbody>
+    </table>
+    <div class="grid-2">
+      <div>
+        <h3>Build and deployment</h3>
+        <ul class="list-tight">
+          <li>Vite builds a static frontend into <code>frontend/dist</code>.</li>
+          <li>GitHub Actions validates pull requests and main-branch changes.</li>
+          <li>CI installs with lockfiles, runs unit/type checks, builds, audits dependencies, and runs Playwright browser suites.</li>
+          <li>GitHub Pages deployment publishes the frontend only.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Verified on this snapshot</h3>
+        <p>31 Dec 2026: 2 backend tests and 39 frontend tests passed; TypeScript check passed; browser suite passed 12 with 4 viewport-specific skips; production offline smoke test passed.</p>
+        <p class="small muted">Production build succeeded. Vite reports a non-blocking chunk-size advisory: the minified Isometric chunk is about 554 KB (about 143 KB gzip); further code-splitting is an optimization opportunity.</p>
+      </div>
+    </div>
+    <div class="footer"><span>PLANORA · DELIVERY AND QUALITY</span><span>08 / 09</span></div>
+  </section>
+
+  <section class="sheet pitch-page">
+    <div class="topline"><span class="brand"><span class="brand-mark">P</span> Planora</span><span>Company pitch and next steps</span></div>
+    <div class="section-head">
+      <p class="eyebrow">08 · The pitch</p>
+      <h2>Give customers a better way to picture the room.</h2>
+    </div>
+    <div class="dark-band" style="margin-bottom:4mm">
+      <h3>Elevator pitch</h3>
+      <p>Planora is a room-planning experience that turns measurements into a visual, furnished layout. Customers can test arrangements in 2D, review a finished-room view, inspect an isometric preview, estimate item costs, and export a project they can keep.</p>
+    </div>
+    <div class="grid-2">
+      <div>
+        <h3>Potential partner value</h3>
+        <ul>
+          <li><b>Furniture and home retail:</b> connect catalog items and current pricing to a room-planning journey.</li>
+          <li><b>Property platforms:</b> let prospective residents explore how furniture may fit in a unit.</li>
+          <li><b>Interior design:</b> use a lightweight intake and visualization tool before a more detailed design engagement.</li>
+          <li><b>Digital products:</b> evaluate a branded or embedded planning workflow for customer self-service.</li>
+        </ul>
+        <p class="small muted">These are integration directions to validate with a pilot; current product metrics, revenue, and partner adoption are not claimed in this brief.</p>
+      </div>
+      <div>
+        <h3>What is ready vs. what a partnership adds</h3>
+        <table>
+          <thead><tr><th>Available now</th><th>Potential next layer</th></tr></thead>
+          <tbody>
+            <tr><td>Measured 2D planning and furniture placement</td><td>Partner catalog, stock, and price feeds</td></tr>
+            <tr><td>Three visual review modes and exports</td><td>Embeddable / white-label experience</td></tr>
+            <tr><td>Local projects and portable JSON</td><td>Accounts, cloud save, sharing, and team access</td></tr>
+            <tr><td>Local cost schedules</td><td>CRM, quote, checkout, or project handoff integration</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <h3 style="margin-top:5mm">Enterprise-readiness work to scope</h3>
+    <div class="grid-3">
+      <div class="mini"><h3>Identity and data</h3><p>Authentication, roles, tenant boundaries, data retention, deletion, backup, and restore.</p></div>
+      <div class="mini"><h3>Integration layer</h3><p>Stable APIs, catalog mapping, pricing rules, analytics consent, and supportable embedding.</p></div>
+      <div class="mini"><h3>Assurance</h3><p>Threat model, security review, operational monitoring, accessibility review, and performance targets.</p></div>
+    </div>
+    <div class="grid-2" style="margin-top:5mm">
+      <div class="limit small"><b>Scope boundary:</b> Planora does not currently provide cloud accounts, live collaboration, construction drawings, BIM exchange, code checks, structural analysis, or currency conversion.</div>
+      <div class="callout small"><b>Suggested next step:</b> select one customer journey, connect a representative catalog or property plan set, and measure task completion and export/share behavior in a controlled pilot.</div>
+    </div>
+    <div class="rule"></div>
+    <p class="small muted">This brief describes the current repository snapshot and separates implemented capabilities from proposed partnership work. It makes no claims about market size, customer adoption, compliance certification, or business results.</p>
+    <a class="link repo" href="https://github.com/kiran-8287/planora">Source repository: github.com/kiran-8287/planora</a>
+    <div class="footer"><span>PLANORA · COMPANY BRIEF</span><span>09 / 09</span></div>
+  </section>
+</body>
+</html>
