@@ -1,5 +1,6 @@
+import { checkPlacement, checkWallPath } from './placement.ts';
 import {
-  collinearOverlap, distance, floorFaces, openingPoint, pointInPolygon, pointKey, pointOnSegment, pointOnWall,
+  collinearOverlap, distance, floorFaces, itemCorners, openingPoint, pointInPolygon, pointKey, pointOnSegment, pointOnWall,
   polygonCenter, polygonKey, projectPoint, resolveDimension, roomAtPoint, samePoint, segmentIntersection,
   validPolygon, wallLength,
 } from './geometry.ts';
@@ -236,6 +237,7 @@ function remapSplitDimensions(dimensions: Dimension[], old: Wall, fragments: Wal
 }
 
 function installWall(floor: Floor, proposed: Wall, reuse: boolean): Floor {
+  checkWallPath(proposed, floor.walls);
   const [start, end] = pointOnWall(proposed);
   const proposedPoints = [start, end];
   const splitWalls: Wall[] = [];
@@ -325,6 +327,11 @@ function reconcileRooms(floor: Floor): Floor {
 export function addWall(floor: Floor, draft: WallDraft): Floor {
   const wall = validateWall(draft);
   checkUnique(floor.walls, wall.id);
+  const [a,b] = pointOnWall(wall);
+  if (floor.rooms.some(room => room.closed !== false && room.points.some(p =>
+    distance(p,a)>1 && distance(p,b)>1 && pointOnSegment(p,a,b,1)))) {
+    throw new Error('End the wall at the room corner before continuing.');
+  }
   return reconcileRooms(installWall(floor, wall, false));
 }
 
@@ -454,6 +461,46 @@ export function addItem(floor: Floor, draft: ItemDraft): Floor {
   const item = validateItem(floor, draft, true);
   checkUnique(floor.items, item.id);
   return { ...floor, items: [...floor.items, item] };
+}
+
+// Search nearby grid positions as a unit so copies keep their relative layout.
+export function duplicateItems(floor: Floor, selected: Item[], step: number): Floor {
+  const groups = new Map<string,string>();
+  const copies = selected.map(item => {
+    const copy = { ...item, id: id() };
+    if (item.groupId) {
+      if (!groups.has(item.groupId)) groups.set(item.groupId, id());
+      copy.groupId = groups.get(item.groupId);
+    }
+    return copy;
+  });
+  const corners = copies.flatMap(itemCorners);
+  const span = (key: 'x'|'y') => {
+    const values = corners.map(p => p[key]);
+    return Math.ceil((Math.max(...values)-Math.min(...values))/step)*step;
+  };
+  const stride = Math.ceil(200/step)*step;
+  const offsets = [[step,step]];
+  function ring(x: number,y: number) {
+    offsets.push([x,0],[0,y],[-x,0],[0,-y],[x,y],[-x,y],[x,-y],[-x,-y]);
+  }
+  ring(span('x'),span('y'));
+  for (let radius=stride; radius<=5000; radius+=stride) ring(radius,radius);
+  for (const [dx,dy] of offsets) {
+    try {
+      const moved = copies.map(item => validateItem(floor, {
+        ...item, x:item.x+dx, y:item.y+dy,
+        roomId:item.roomId===null ? null : undefined,
+      },true));
+      if (moved.some((item,i) => copies[i].roomId && item.roomId!==copies[i].roomId)) continue;
+      const next = { ...floor, items: [...floor.items,...moved] };
+      checkPlacement(floor,next);
+      return next;
+    } catch (error) {
+      if (!(error instanceof Error) || error instanceof TypeError) throw error;
+    }
+  }
+  throw new Error('No clear space nearby for a copy. Make space and try again.');
 }
 
 export function validateDimension(draft: DimensionDraft): Dimension {
@@ -608,6 +655,9 @@ function editWall(floor: Floor, wall: Wall, patch: Partial<Wall>): Floor {
     return fragment(other, start, end, other.id);
   });
   const rooms = floor.rooms.map((room) => validateRoom({ ...room, points: room.points.map(moveJunction) }));
+  if (rooms.some((room,i) => rooms.slice(i+1).some(other => roomsOverlap(room,other)))) {
+    throw new Error('Moving this junction would overlap another room.');
+  }
   return validateWallEdit(floor, { ...floor, walls, rooms });
 }
 
@@ -797,7 +847,7 @@ export function updateEntity(floor: Floor, kind: EntityKind, entityId: string, p
     if (!item) throw new Error('This item no longer exists.');
     const transform = ['x', 'y', 'width', 'depth', 'rotation', 'flipX', 'groupId'];
     if (item.locked && transform.some((key) => key in patch)) throw new Error('Unlock this item before changing its position or size.');
-    const moved = ['x', 'y'].some((key) => key in patch);
+    const moved = ['x', 'y', 'width', 'depth'].some((key) => key in patch);
     const next = { ...item, ...patch, id: item.id };
     if (patch.name && !item.variant) next.variant = item.name;
     if (Object.hasOwn(patch, 'roomId')) next.roomAssignment = patch.roomAssignment ?? 'manual';

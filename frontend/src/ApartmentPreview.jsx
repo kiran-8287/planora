@@ -1,6 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { starterFloor } from './planner/templates.ts';
 import { DrawingScene } from './DrawingScene.jsx';
 import { FurnitureArt } from './FurnitureArt.jsx';
 import './Landing.css';
@@ -8,7 +7,7 @@ import { Resident, spots } from './Resident.jsx';
 
 const Isometric = React.lazy(() => import('./Isometric.jsx'));
 
-function Interior({ floor }) {
+const Interior = React.memo(function Interior({ floor }) {
   return <>
     <defs>
       <pattern id="oak" width="166" height="44" patternUnits="userSpaceOnUse">
@@ -32,10 +31,9 @@ function Interior({ floor }) {
       </g>
     </g>
   </>;
-}
+});
 
-export default function ApartmentPreview({ onOpen }) {
-  const floor = useMemo(() => starterFloor('apartment'), []);
+export default function ApartmentPreview({ floor, onOpen }) {
   const [mode, setMode] = useState('Furnished');
   const [spot, setSpot] = useState(0);
   function visit(index) {

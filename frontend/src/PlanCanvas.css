@@ -72,6 +72,22 @@
   pointer-events: none;
 }
 
+.plan-placement-error {
+  position: absolute;
+  left: 38px;
+  top: 38px;
+  right: 10px;
+  width: fit-content;
+  max-width: calc(100% - 48px);
+  padding: 6px 10px;
+  border: 1px solid #e4a69a;
+  border-radius: 5px;
+  background: #fff6ef;
+  color: #962f22;
+  font-size: 13px;
+  pointer-events: none;
+}
+
 .plan-tool-hint {
   position: absolute;
   left: 38px;

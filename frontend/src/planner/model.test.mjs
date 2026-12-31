@@ -1,7 +1,8 @@
+import { checkPlacement } from './placement.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  activeFloor, addDimension, addItem, addOpening, addRoom, addText, addWall,
+  activeFloor, duplicateItems, addDimension, addItem, addOpening, addRoom, addText, addWall,
   clearRoom, cloneFloor, createFloor, createProject, deleteEntity, formatLength,
   itemCorners, openingPoint, normalizeProject, parseLength, polygonArea, resolveDimension,
   roomArea, snapPoint, translateRoom, translateWalls, updateEntity,
@@ -15,6 +16,7 @@ const itemDraft = (x, y, name = 'Sofa') => ({ x, y, name, type: 'sofa', width: 2
 test('all starters normalize and round-trip, including the original furnished presets', () => {
   for (const starter of ['blank', 'studio', 'apartment', ...apartments, ...ROOM_STARTERS.map(({ id }) => id)]) {
     const project = createProject('Project', starter);
+    checkPlacement(createFloor(),activeFloor(project));
     assert.deepEqual(normalizeProject(JSON.parse(JSON.stringify(project))), normalizeProject(project));
     if (['living', 'bedroom', 'kitchen'].includes(starter)) assert.ok(activeFloor(project).items.length > 0);
   }
@@ -385,4 +387,63 @@ test('BHK plans have the stated bedrooms and a clear route from the entrance int
       }), key+' cannot reach '+room.name);
     }
   }
+});
+
+test('wall strokes stop at boundaries and corners but can form T junctions', () => {
+  const studio = activeFloor(createProject('Test','studio'));
+  const saved = JSON.stringify(studio);
+  assert.throws(() => addWall(studio,{x1:500,y1:-1800,x2:3700,y2:3400}), /End the wall/);
+  assert.equal(JSON.stringify(studio),saved);
+  const floor = addRoom(createFloor(),roomDraft(0,0,5000,4000));
+  assert.throws(() => addWall(floor,{x1:-500,y1:-500,x2:1200,y2:1200}), /corner/);
+  const joined = addWall(floor,{x1:1000,y1:-1000,x2:1000,y2:0});
+  checkPlacement(floor,joined);
+  assert.equal(joined.rooms.length,1);
+  const detached = addWall(floor,{x1:-500,y1:500,x2:-500,y2:2000});
+  assert.throws(() => translateWalls(detached,[detached.walls.at(-1).id],1000,-1000), /End the wall/);
+});
+
+test('placement checks full rotated footprints, including walls drawn over existing objects', () => {
+  const room = addRoom(createFloor(),roomDraft(0,0,5000,4000));
+  const floor = addItem(room,itemDraft(200,200));
+  checkPlacement(room,floor);
+  assert.throws(() => checkPlacement(floor,addWall(floor,{x1:1000,y1:0,x2:1000,y2:4000})), /overlaps a wall/);
+  assert.throws(() => checkPlacement(floor,updateEntity(floor,'item',floor.items[0].id,{rotation:90})), /overlaps a wall/);
+  assert.throws(() => checkPlacement(floor,addItem(floor,itemDraft(5100,200))), /inside a room/);
+  assert.throws(() => checkPlacement(floor,addItem(floor,itemDraft(2190,200))), /overlaps Sofa/);
+  checkPlacement(floor,addItem(floor,itemDraft(2200,200)));
+  checkPlacement(floor,addItem(floor,{...itemDraft(200,200),type:'rug'}));
+  const copy = duplicateItems(floor,floor.items,100);
+  assert.equal(copy.items.length,2);
+  checkPlacement(floor,copy);
+});
+
+test('door clearance works in both edit directions and respects swing side', () => {
+  const room = addRoom(createFloor(),roomDraft(0,0,5000,4000));
+  const door = {wallId:room.walls[0].id,type:'door',offset:1500,width:900,swing:'inward'};
+  const sofa = itemDraft(1000,200);
+  const furnished = addItem(room,sofa);
+  const entry = addOpening(room,door);
+  assert.throws(() => checkPlacement(entry,addItem(entry,sofa)), /blocks the door/);
+  assert.throws(() => checkPlacement(furnished,addOpening(furnished,door)), /blocks the door/);
+  checkPlacement(furnished,addOpening(furnished,{...door,swing:'outward'}));
+});
+
+test('wall thickness cannot consume a room, clip a window or leave furniture outside', () => {
+  const empty = createFloor();
+  const tiny = addRoom(empty,{...roomDraft(0,0,120,120),thickness:200});
+  assert.throws(() => checkPlacement(empty,tiny), /usable interior/);
+  const room = addRoom(empty,roomDraft(0,0,5000,4000));
+  const window = addOpening(room,{wallId:room.walls[0].id,type:'window',offset:510,width:1000});
+  assert.throws(() => checkPlacement(room,window), /blocks this opening/);
+  const floor = addItem(room,itemDraft(200,200));
+  const moved = translateWalls(floor,[floor.walls[0].id],0,1600);
+  assert.throws(() => checkPlacement(floor,moved), /inside a room/);
+});
+
+test('a simultaneous group move may reuse space vacated in the same edit', () => {
+  const room = addRoom(createFloor(),roomDraft(0,0,7000,4000));
+  const floor = addItem(addItem(room,itemDraft(200,200)),itemDraft(2200,200));
+  const shifted = floor.items.reduce((f,item) => updateEntity(f,'item',item.id,{x:item.x+2000}),floor);
+  checkPlacement(floor,shifted);
 });

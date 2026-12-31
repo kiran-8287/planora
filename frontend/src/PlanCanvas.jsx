@@ -1,3 +1,4 @@
+import { checkPlacement } from './planner/placement.ts';
 import React, {
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
@@ -75,11 +76,12 @@ function nearestOpening(floor, world, scale, tool) {
   if (!host) return null;
   const length = wallLength(host.wall);
   const requested = tool === 'door' ? 900 : tool === 'passage' ? 1100 : 1200;
-  const width = Math.min(requested, Math.floor(length) - 100);
+  const inset = Math.max(50, Math.ceil(host.wall.thickness/2));
+  const width = Math.min(requested, Math.floor(length) - 2*inset);
   if (width < 200) return null;
   const opening = {
     wallId: host.wall.id, type: tool, width,
-    offset: Math.round(clamp(host.offset, width / 2 + 40, length - width / 2 - 40)),
+    offset: Math.round(clamp(host.offset, width / 2 + inset, length - width / 2 - inset)),
   };
   try {
     validateOpening(floor, opening);
@@ -95,8 +97,8 @@ function selectionWith(entities, additions) {
   return [...merged.values()];
 }
 
-function DraftOverlay({ draft, tape, hover, tool, polygonPoints, scale, units, precision, placement }) {
-  const pen = { stroke: ACCENT, strokeWidth: 1.5 / scale, fill: 'none', pointerEvents: 'none' };
+function DraftOverlay({ invalid, draft, tape, hover, tool, polygonPoints, scale, units, precision, placement }) {
+  const pen = { stroke: invalid ? "#bd3022" : ACCENT, strokeWidth: 1.5 / scale, fill: 'none', pointerEvents: 'none' };
   const dash = [5 / scale, 4 / scale].join(' ');
   const measurement = draft?.mode === 'measure' ? draft : tape;
 
@@ -141,12 +143,12 @@ function DraftOverlay({ draft, tape, hover, tool, polygonPoints, scale, units, p
         </>
       )}
       {hover?.openingPreview && (
-        <g opacity={hover.openingPreview.error ? 0.38 : 0.8}>
+        <g opacity={invalid ? 0.38 : 0.8}>
           <OpeningSymbol opening={hover.openingPreview.opening} wall={hover.openingPreview.wall} />
         </g>
       )}
       {tool === 'place' && placement && hover && (
-        <g opacity="0.65"><FurnitureSymbol item={ghostItem(placement, hover.point)} /></g>
+        <g opacity={invalid ? 0.36 : 0.65}><FurnitureSymbol item={ghostItem(placement, hover.point)} /></g>
       )}
       {hover?.showSnap && (
         <circle cx={hover.point.x} cy={hover.point.y} r={4 / scale} fill="#ffffff"
@@ -238,13 +240,16 @@ export default function PlanCanvas({
   }
 
   function status(message, kind = 'info') {
-    onStatus?.(message, kind);
+    onStatus?.(message, kind === 'error' ? 'canvas-error' : kind);
   }
 
   function commit(transform, label) {
     try {
       const next = transform(floor);
-      if (next !== floor) onCommit?.(next, label);
+      if (next !== floor) {
+        onCommit?.(next, label);
+        status('', 'canvas-clear');
+      }
       return next;
     } catch (error) {
       status(error instanceof Error ? error.message : String(error), 'error');
@@ -657,14 +662,14 @@ export default function PlanCanvas({
     if (active.tool === 'wall') {
       const next = commit((previous) => addWall(previous, dimensionsAt(start, point)), 'Draw wall');
       if (next) {
-        const closes = wallOrigin.current && samePoint(point, wallOrigin.current, 1);
+        const closes = closestWall(point, floor, 1) || (wallOrigin.current && samePoint(point, wallOrigin.current, 1));
         if (closes) clearDraft();
         else {
           wallOrigin.current ??= start;
           anchor.current = { point };
           setDraft(null);
         }
-      }
+      } else clearDraft();
       return;
     }
     if (active.tool === 'room') {
@@ -888,6 +893,27 @@ export default function PlanCanvas({
     return floor;
   }, [draft, floor]);
 
+  const placementProblem = useMemo(() => {
+    try {
+      let candidate = renderedFloor;
+      if (draft?.mode === 'wall' && !samePoint(draft.start, draft.end, MIN_DRAW)) {
+        candidate = addWall(floor, dimensionsAt(draft.start, draft.end));
+      } else if (draft?.mode === 'room' && Math.abs(draft.start.x-draft.end.x)>=MIN_DRAW &&
+          Math.abs(draft.start.y-draft.end.y)>=MIN_DRAW) {
+        candidate = addRoom(floor, { points: rectPoints(draft.start, draft.end) });
+      } else if (tool === 'place' && placement && hover) {
+        candidate = addItem(floor, ghostItem(placement, hover.point));
+      } else if (OPENING_TOOLS.has(tool) && hover?.openingPreview) {
+        if (hover.openingPreview.error) return hover.openingPreview.error;
+        candidate = addOpening(floor, hover.openingPreview.opening);
+      }
+      if (candidate !== floor) checkPlacement(floor, candidate);
+      return '';
+    } catch (error) {
+      return error.message;
+    }
+  }, [draft, renderedFloor, floor, tool, placement, hover]);
+
   const baseGrid = Math.max(1, gridStep) * camera.scale;
   const gridPixels = baseGrid < 10 ? baseGrid * Math.ceil(10 / baseGrid) : baseGrid;
   const majorPixels = gridPixels * 5;
@@ -956,7 +982,7 @@ export default function PlanCanvas({
                 {tool === 'select' && (
                   <PlanSelection floor={renderedFloor} selection={selection} scale={camera.scale} units={units} precision={precision} />
                 )}
-                <DraftOverlay draft={draft} tape={tape} hover={hover} tool={tool} polygonPoints={polygonPoints}
+                <DraftOverlay invalid={!!placementProblem} draft={draft} tape={tape} hover={hover} tool={tool} polygonPoints={polygonPoints}
                   scale={camera.scale} units={units} precision={precision} placement={placement} />
               </>
           </g>
@@ -965,7 +991,8 @@ export default function PlanCanvas({
         {showMinimap && (
           <PlanMinimap floor={floor} bounds={bounds} viewport={viewport} onNavigate={(at) => at ? focusPoint(at) : fit()} />
         )}
-        {tool !== 'select' && <div key={hint} className="plan-tool-hint" aria-hidden="true">{hint}</div>}
+        {placementProblem ? <div className="plan-placement-error">{placementProblem}</div>
+          : tool !== 'select' && <div key={hint} className="plan-tool-hint" aria-hidden="true">{hint}</div>}
       </div>
       <footer className="plan-canvas-footer">
         <div className="plan-canvas-status">

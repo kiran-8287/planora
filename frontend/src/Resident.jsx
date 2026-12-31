@@ -28,7 +28,12 @@ export function Cat({ pose }) {
         <path d="M-5 7Q0 5 5 7L0 12Z" fill="#ffa884"/>
       </g>
     </defs>
-    <g fill="#1d1e20">
+    {/* Reuse the live pose for the contrast halo on the dark workbench. */}
+    <g className="cat-halo" stroke="#fff5c1" strokeLinejoin="round">
+      <use href="#planora-pose" strokeWidth="7" opacity=".23"/>
+      <use href="#planora-pose" strokeWidth="3.5" opacity=".68"/>
+    </g>
+    <g id="planora-pose" fill="#1d1e20">
       {!peek && <>
         <ellipse cx="60" cy="94" rx={running ? 22 : 46} ry="5" opacity=".16"/>
         <path className="cat-tail" d={sleeping ? 'M91 77Q116 89 76 90H48' : 'M83 79Q119 86 105 51Q96 30 112 26'} fill="none" stroke="#191a1c" strokeWidth="12" strokeLinecap="round"/>
@@ -58,27 +63,42 @@ export function Resident({ spot, onMove }) {
     const bar = document.querySelector('.home-bar');
     const perches = [...page.querySelectorAll('[data-perch]')];
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let frame;
+    let frame, layout;
+    // Cache document coordinates so a scroll frame only needs the scroll offset.
+    function measure(offset) {
+      const rect = sheet.getBoundingClientRect();
+      const stops = perches.map(node => {
+        const { left, bottom, width } = node.getBoundingClientRect();
+        return { name:node.dataset.perch, left, bottom:bottom+offset, width };
+      });
+      return { rect, sheetY:rect.top+offset, stops, top:bar.getBoundingClientRect().height,
+        maxScroll:document.documentElement.scrollHeight-innerHeight };
+    }
     function place() {
       frame = 0;
-      const rect = sheet.getBoundingClientRect();
+      const offset = window.scrollY;
+      layout ??= measure(offset);
+      const { rect, sheetY, stops, top, maxScroll } = layout;
       const [,sx,sy] = spots[spot];
       let x = rect.left + rect.width*sx;
-      let y = rect.top + rect.height*sy;
+      let y = sheetY - offset + rect.height*sy;
       let size = spot ? Math.max(36,rect.width*.105) : rect.width*.16;
       let name = spots[spot][0];
       let rest = spot ? (spot === 1 || spot === 4 ? 'sleep' : 'sit') : 'peek';
-      const top = bar.getBoundingClientRect().bottom;
-      const following = !reduced.matches && scrollY > 0 && y < top + size*.78;
+      const following = !reduced.matches && offset > 0 && y < top + size*.78;
       if (following) {
-        const stops = perches.map(node => ({ node, box:node.getBoundingClientRect() }));
-        const visible = stops.filter(({box}) => box.bottom > top + box.width*.79 && box.bottom < innerHeight - 8);
-        const stop = document.documentElement.scrollHeight - innerHeight - scrollY < 5 ? visible.at(-1) : visible[0];
+        let stop;
+        for (const perch of stops) {
+          const bottom = perch.bottom-offset;
+          if (bottom <= top+perch.width*.79 || bottom >= innerHeight-8) continue;
+          stop = perch;
+          if (maxScroll-offset >= 5) break;
+        }
         if (stop) {
-          name = stop.node.dataset.perch;
-          size = stop.box.width;
-          x = stop.box.left + size/2;
-          y = stop.box.bottom;
+          name = stop.name;
+          size = stop.width;
+          x = stop.left + size/2;
+          y = stop.bottom-offset;
           rest = name === 'footer' ? 'sleep' : name === 'projects' ? 'sit' : 'peek';
         } else {
           name = 'edge';
@@ -127,19 +147,21 @@ export function Resident({ spot, onMove }) {
       el.style.setProperty('--look-x', Math.cos(angle)*3+'px');
       el.style.setProperty('--look-y', Math.sin(angle)*2+'px');
     }
-    const observer = new ResizeObserver(queue);
-    observer.observe(page);
-    observer.observe(sheet);
+    function invalidate() { layout = null; queue(); }
+    const observer = new ResizeObserver(invalidate);
+    for (const node of [page,sheet,bar,...perches,...page.querySelectorAll('.home-section,.board-frame')]) {
+      observer.observe(node);
+    }
     place();
     window.addEventListener('scroll', queue, {passive:true});
-    window.addEventListener('resize', queue);
+    window.addEventListener('resize', invalidate);
     window.addEventListener('pointermove', look);
     reduced.addEventListener('change', queue);
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', queue);
-      window.removeEventListener('resize', queue);
+      window.removeEventListener('resize', invalidate);
       window.removeEventListener('pointermove', look);
       reduced.removeEventListener('change', queue);
     };

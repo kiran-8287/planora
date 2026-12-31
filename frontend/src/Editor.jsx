@@ -1,3 +1,4 @@
+import { checkPlacement } from './planner/placement.ts';
 import './Studio.css';
 import React, { useEffect, useState } from 'react';
 import {
@@ -7,7 +8,7 @@ import {
 } from 'lucide-react';
 import PlanCanvas from './PlanCanvas.jsx';
 import {
-  activeFloor, addItem, clearRoom, cloneFloor, createFloor, deleteEntity, id, replaceFloor, roomAtPoint, updateEntity,
+  activeFloor, duplicateItems, clearRoom, cloneFloor, createFloor, deleteEntity, id, replaceFloor, roomAtPoint, updateEntity,
 } from './planner/model.ts';
 import { insertRoomStarter, ROOM_STARTERS } from './planner/templates.ts';
 import { exportProject } from './planner/export.js';
@@ -194,7 +195,10 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
   function changeFloor(label, rule, targetId = floor.id) {
     workspace.commit(label, latest => {
       const original = latest.floors.find(level => level.id === targetId);
-      return original ? replaceFloor(latest, rule(original)) : latest;
+      if (!original) return latest;
+      const next = rule(original);
+      checkPlacement(original, next);
+      return replaceFloor(latest, next);
     });
   }
 
@@ -317,22 +321,13 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
   function duplicateSelection() {
     const selected = refs.filter(ref => ref.kind === 'item' && !ref.entity.locked);
     if (!selected.length) return;
-    const groups = new Map();
-    const created = [];
     run(() => {
-      changeFloor('Duplicate objects', level => selected.reduce((next, { entity }) => {
-        const { id: previousId, ...copy } = entity;
-        if (copy.groupId) {
-          if (!groups.has(copy.groupId)) groups.set(copy.groupId, id());
-          copy.groupId = groups.get(copy.groupId);
-        }
-        copy.x += options.gridStep;
-        copy.y += options.gridStep;
-        if (entity.roomId !== null) copy.roomId = roomAtPoint(level, { x: copy.x + copy.width / 2, y: copy.y + copy.depth / 2 })?.id;
-        const result = addItem(next, copy);
-        created.push({ kind: 'item', id: result.items.at(-1).id });
-        return result;
-      }, level));
+      let created;
+      changeFloor('Duplicate objects', level => {
+        const next = duplicateItems(level, selected.map(ref => ref.entity), options.gridStep);
+        created = next.items.slice(level.items.length).map(item => ({ kind: 'item', id: item.id }));
+        return next;
+      });
       setSelection(created);
     });
   }
@@ -598,7 +593,7 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
       <section className="drawing-region" aria-label="Drawing workspace">
         <PlanCanvas furnished={furnished} project={project} floor={floor} referenceFloor={referenceFloor || null} tool={tool} placement={placement}
           selection={refs.map(({ kind, id: entityId }) => ({ kind, id: entityId }))} onSelectionChange={acceptSelection}
-          onToolChange={chooseTool} onCommit={(nextFloor, label) => run(() => changeFloor(label, () => nextFloor, nextFloor.id))}
+          onToolChange={chooseTool} onCommit={(nextFloor, label) => changeFloor(label, () => nextFloor, nextFloor.id)}
           onStatus={(message, type) => { if (typeof message === 'string') notify(message, type); }}
           grid={options.grid} snap={options.snap} gridStep={options.gridStep}
           showMinimap={options.showMinimap && !focusMode} showAreas={showAreas} cameraAction={isometric ? null : cameraAction}
@@ -629,7 +624,12 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
         <div className="panel-tabs"><h2>Properties</h2>
           {!isometric && (refs.length > 0 || tool !== 'select') && <button className="button compact" onClick={() => { setSelection([]); chooseTool('select'); }}>Done</button>}<button className="icon-button panel-close" aria-label="Close properties" title="Collapse properties" onClick={() => showPanel("right", false)}><PanelRightClose size={18} /></button></div>
         <Inspector applyFinishes={applyFinishes} project={project} floor={floor} selection={selection} tool={tool} placement={placement}
-            onCommit={(next, label) => changeFloor(label, () => next, next.id)} onPatch={patchEntity}
+            onCommit={(next, label) => changeFloor(label, () => next, next.id)}
+            onPatch={(kind, key, patch, label) => {
+              const edit = () => patchEntity(kind, key, patch, label);
+              if (kind === 'opening' && ('hinge' in patch || 'swing' in patch || 'type' in patch)) return run(edit);
+              return edit();
+            }}
             onDelete={deleteSelection} onDuplicate={duplicateSelection} onLayer={layerOrder}
             selectRoom={selectEntity} onLocate={ref => locateEntity(ref.kind, ref.entity)} onToolSelect={startWithTool}
             onGroup={clear => { const groupId = clear ? undefined : id(); transformSelected(clear ? 'Ungroup objects' : 'Group objects', () => ({ groupId })); }} />

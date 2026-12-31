@@ -41,9 +41,15 @@ export default function App() {
   const booted = useRef(false);
 
   const notify = useCallback((message, type = 'info') => {
+    if (type === 'canvas-clear') {
+      setNotice(current => current?.canvasError ? null : current);
+      return;
+    }
     if (!message) return;
     clearTimeout(noticeTimer.current);
-    setNotice({ message, type });
+    const canvasError = type === 'canvas-error';
+    if (canvasError) type = 'error';
+    setNotice({ message, type, canvasError });
     if (type !== 'error') noticeTimer.current = setTimeout(() => setNotice(null), 3600);
   }, []);
 

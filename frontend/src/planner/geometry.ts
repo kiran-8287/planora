@@ -162,7 +162,13 @@ export function innerRoomPoints(room: Room, floor?: Floor) {
     const [previousStart, previousEnd] = moved[(index + moved.length - 1) % moved.length];
     return lineIntersection(previousStart, previousEnd, start, end)?.point ?? start;
   });
-  if (Math.sign(signedPolygonArea(interior)) !== direction ||
+  // A very small room can invert both axes and still retain its winding.
+  const reversedEdge = interior.some((point,i) => {
+    const j = (i+1)%points.length;
+    return (interior[j].x-point.x)*(points[j].x-points[i].x) +
+      (interior[j].y-point.y)*(points[j].y-points[i].y) <= 0;
+  });
+  if (reversedEdge || Math.sign(signedPolygonArea(interior)) !== direction ||
       !interior.every((point) => pointInPolygon(point, points) || points.some((a, i) => pointOnSegment(point, a, points[(i + 1) % points.length]))) ||
       !validPolygon(interior)) return [];
   return interior;

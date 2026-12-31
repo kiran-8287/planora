@@ -29,6 +29,14 @@ const starters = [
   ['hallway', 'Hallway', 'Coat storage and a bench along one wall'],
 ];
 
+// Preview geometry is read-only. Creating a project still generates fresh IDs.
+// Only cache built-in starters, never the user's editable floors.
+const previews = new Map();
+function previewFloor(id) {
+  if (!previews.has(id)) previews.set(id, starterFloor(id));
+  return previews.get(id);
+}
+
 const apartmentStyles = [
   { id:'classic', label:'Classic', colors:['#b66f48','#edcda5','#749e89'] },
   { id:'coastal', label:'Coastal', colors:['#478d9e','#bad9dc','#dfb986'] },
@@ -125,7 +133,7 @@ export function NewProject({ initial = 'blank', onClose, onCreate }) {
   const [style, setStyle] = useState(initialStyle);
   const selected = layoutId(starter,style);
   const isApartment = starter.endsWith('bhk');
-  const floor = useMemo(()=>starterFloor(selected),[selected]);
+  const floor = previewFloor(selected);
   const index = starters.findIndex(([value]) => value === starter);
   const [, title, description] = starters[index];
   const current = React.useRef(null);
@@ -233,10 +241,10 @@ function floorTotalArea(floor) {
   return floor.rooms.reduce((sum, room) => sum + (room.closed === false ? 0 : roomArea(room, floor)), 0);
 }
 
-function ProjectPreview({ project }) {
+const ProjectPreview = React.memo(function ProjectPreview({ project }) {
   const floor = project.floors.find(({ id }) => id === project.activeFloorId) ?? project.floors[0];
   if (!floor) return <div className="project-preview-empty"><Layers size={22} /></div>;
-  const bounds = drawingBounds(floor, { showLabels: false, showDimensions: false });
+  const bounds = drawingBounds(floor, { illustrated: true, showLabels: false, showDimensions: false });
   const padding = Math.max(240, Math.max(bounds.width, bounds.height) * 0.12);
   const viewBox = [
     bounds.minX - padding, bounds.minY - padding,
@@ -255,7 +263,7 @@ function ProjectPreview({ project }) {
       <span className="project-preview-floor">{floor.name}</span>
     </div>
   );
-}
+});
 
 function RoomSizes({floor}) {
   return <div className="room-sizes" tabIndex={0} role="region" aria-label="Room dimensions">
@@ -269,9 +277,9 @@ function RoomSizes({floor}) {
   </div>;
 }
 
-export function TemplatePreview({ id, floor: supplied }) {
+export const TemplatePreview = React.memo(function TemplatePreview({ id, floor: supplied }) {
   const [sizes, setSizes] = useState(false);
-  const floor = useMemo(() => supplied ?? starterFloor(id), [id, supplied]);
+  const floor = supplied ?? previewFloor(id);
   const populated = floor.walls.length || floor.rooms.length || floor.items.length;
   if (!populated) {
     return (
@@ -284,7 +292,7 @@ export function TemplatePreview({ id, floor: supplied }) {
       </div>
     );
   }
-  const bounds = drawingBounds(floor, { showLabels: false, showDimensions: false });
+  const bounds = drawingBounds(floor, { illustrated: true, showLabels: false, showDimensions: false });
   const pad = Math.max(240, Math.max(bounds.width, bounds.height) * 0.12);
   const viewBox = [bounds.minX - pad, bounds.minY - pad, bounds.width + pad * 2, bounds.height + pad * 2].join(' ');
   return (
@@ -296,11 +304,13 @@ export function TemplatePreview({ id, floor: supplied }) {
       </svg>}
     </div>
   );
-}
+});
 
 function PlanIndex({ onNew }) {
   const plans = useMemo(() => starters.slice(1).map(([id, name, description]) => {
-    const floor = starterFloor(id);
+    // The BHK rows show a layout count. Build only the selected apartment.
+    if (id.endsWith('bhk')) return { id, name, description };
+    const floor = previewFloor(id);
     return { id, name, description, floor, area: formatArea(floorTotalArea(floor), 'metric') };
   }), []);
   const [selection, select] = useState(0);
@@ -308,7 +318,7 @@ function PlanIndex({ onNew }) {
   const [style,setStyle] = useState('classic');
   const apartment = plan.id.endsWith('bhk');
   const selected = layoutId(plan.id,style);
-  const floor = useMemo(()=>selected===plan.id ? plan.floor : starterFloor(selected),[selected,plan]);
+  const floor = plan.floor ?? previewFloor(selected);
   return <Reveal className="home-section" id="templates" aria-labelledby="templates-heading">
     <h2 id="templates-heading">Pick a floor plan.</h2>
     <div className="catalogue">
@@ -353,7 +363,7 @@ export function ProjectHome({
               <a href="#templates">Browse templates</a>
             </div>
           </div>
-          <ApartmentPreview onOpen={() => onQuickStart('apartment', 'Oak Street Apartment')} />
+          <ApartmentPreview floor={previewFloor('apartment')} onOpen={() => onQuickStart('apartment', 'Oak Street Apartment')} />
         </div>
       </section>
 
