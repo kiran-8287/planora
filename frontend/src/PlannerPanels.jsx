@@ -143,7 +143,7 @@ export function selectedEntities(floor, selection) {
 const distanceFields = {
   wall: [['x1', 'Start X'], ['y1', 'Start Y'], ['x2', 'End X'], ['y2', 'End Y'], ['thickness', 'Thickness'], ['height', 'Wall height']],
   item: [['x', 'X'], ['y', 'Y'], ['width', 'Width'], ['depth', 'Depth'], ['verticalHeight', 'Height'], ['elevation', 'Elevation']],
-  opening: [['offset', 'Center along wall'], ['width', 'Width']],
+  opening: [['offset', 'Center along wall'], ['width', 'Width'], ['height', 'Opening height'], ['sillHeight', 'Sill height']],
   dimension: [['x1', 'Start X'], ['y1', 'Start Y'], ['x2', 'End X'], ['y2', 'End Y'], ['offset', 'Label offset']],
   text: [['x', 'X'], ['y', 'Y']],
 };
@@ -157,6 +157,16 @@ function readLength(value, units, label) {
   const result = parseLength(value, units);
   if (!Number.isFinite(result)) throw new Error('Enter a valid length for ' + label.toLowerCase() + '.');
   return result;
+}
+
+function defaultDistanceFieldValue(kind, entity, key, floor) {
+  if (kind === 'opening') {
+    const wall = floor.walls.find(candidate => candidate.id === entity.wallId);
+    const scale = Math.min(1, (wall?.height ?? 2700) / 2400);
+    if (key === 'height') return entity.height ?? (entity.type === 'door' ? 2120 : 1440) * scale;
+    if (key === 'sillHeight') return entity.sillHeight ?? 840 * scale;
+  }
+  return entity[key] ?? (key === 'height' ? 2700 : 0);
 }
 
 function ToolForm({ tool, floor, project, placement, onCommit }) {
@@ -328,7 +338,11 @@ export function Inspector({ applyFinishes, selectRoom, project, floor, selection
       {kind === 'text' && <Field label="Text" value={entity.text} onCommit={text => patch({ text }, 'Edit text')} />}
       {kind === 'wall' && <dl className="floor-summary"><div><dt>Wall length</dt><dd>{length(wallLength(entity))}</dd></div></dl>}
       {distanceFields[kind] && <div className="field-grid">
-        {distanceFields[kind].filter(([key]) => kind !== 'item' || !['verticalHeight', 'elevation'].includes(key)).map(([key, label]) => <Field key={key} label={label} value={length(entity[key] ?? (key === 'height' ? 2700 : 0))} disabled={entity.locked}
+        {distanceFields[kind].filter(([key]) =>
+          kind === 'item' ? !['verticalHeight', 'elevation'].includes(key) :
+            kind !== 'opening' || (key === 'height' ? entity.type !== 'passage' :
+              key !== 'sillHeight' || entity.type === 'window'))
+          .map(([key, label]) => <Field key={key} label={label} value={length(defaultDistanceFieldValue(kind, entity, key, floor))} disabled={entity.locked}
           onCommit={value => {
             const amount = readLength(value, project.units, label);
             const changes = { [key]: amount };
@@ -337,6 +351,8 @@ export function Inspector({ applyFinishes, selectRoom, project, floor, selection
             patch(changes, 'Edit ' + label.toLowerCase());
           }} />)}
       </div>}
+      {kind === 'opening' && entity.type !== 'passage' &&
+        <p className="small muted">Opening height is measured from its base; window sill height is measured from the floor.</p>}
       {kind === 'item' && <>
         <label className="checkbox-row"><input type="checkbox" checked={keepRatio} onChange={event => setKeepRatio(event.target.checked)} />Lock aspect ratio</label>
         <Field label="Rotation" value={entity.rotation} inputMode="decimal" suffix="°" disabled={entity.locked}

@@ -118,6 +118,88 @@ function preview(canvas, floor, report, compact) {
   }};
 }
 
+export async function renderIsometricJpeg(floor, width = 1800, height = 1100) {
+  const canvas = window.document.createElement('canvas');
+  let renderer;
+  let model;
+  let sun;
+  let ground;
+  try {
+    renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
+    renderer.setSize(width, height, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+
+    const scene = new T.Scene();
+    scene.background = new T.Color('#ffffff');
+    model = buildRoom(floor);
+    scene.add(model.root);
+    const bounds = new T.Box3().setFromObject(model.root);
+    const center = bounds.getCenter(new T.Vector3());
+    const size = bounds.getSize(new T.Vector3());
+    const radius = Math.max(1, size.length());
+    center.y = bounds.min.y + size.y * .39;
+
+    const camera = new T.OrthographicCamera(-1, 1, 1, -1, .01, radius * 10);
+    camera.position.copy(center).add(new T.Vector3(.56, .92, 1).normalize().multiplyScalar(radius * 2));
+    camera.lookAt(center);
+    const diagonal = Math.hypot(size.x, size.z);
+    const half = Math.max(.3, diagonal * height / width, diagonal * .67 + size.y * .8) * .55;
+    camera.top = half;
+    camera.bottom = -half;
+    camera.right = half * width / height;
+    camera.left = -camera.right;
+    camera.updateProjectionMatrix();
+
+    const sunLight = new T.DirectionalLight('#fff4e3', 2.25);
+    sunLight.position.copy(center).add(new T.Vector3(-.55, 1, .48).multiplyScalar(radius));
+    sunLight.target.position.copy(center);
+    sunLight.castShadow = true;
+    const edge = radius * .73;
+    Object.assign(sunLight.shadow.camera, { left: -edge, right: edge, top: edge, bottom: -edge, near: .01, far: radius * 3 });
+    sunLight.shadow.camera.updateProjectionMatrix();
+    sunLight.shadow.mapSize.setScalar(2048);
+    sunLight.shadow.bias = -.00018;
+    sunLight.shadow.normalBias = .009;
+    sun = sunLight;
+    scene.add(sunLight, sunLight.target, new T.HemisphereLight('#fffdf5', '#e7dacb', 1.88));
+
+    ground = new T.Mesh(new T.PlaneGeometry(radius * 4, radius * 4), new T.ShadowMaterial({ opacity: .15 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(center.x, bounds.min.y - .006, center.z);
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const direction = camera.position.clone().sub(center).normalize();
+    for (const wall of model.walls) {
+      const high = wall.standalone || wall.nx * direction.x + wall.nz * direction.z < -.025;
+      wall.full.visible = high;
+      wall.low.visible = !high;
+    }
+    renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, camera);
+
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob(value => value
+        ? resolve(value)
+        : reject(new Error('The isometric view could not be encoded.')), 'image/jpeg', .92);
+    });
+    return { data: new Uint8Array(await blob.arrayBuffer()), width, height };
+  } catch (error) {
+    if (error instanceof Error && /webgl/i.test(error.message)) {
+      throw new Error('Isometric export requires WebGL 2, which is unavailable in this browser.');
+    }
+    throw error;
+  } finally {
+    model?.dispose();
+    sun?.shadow.dispose();
+    ground?.geometry.dispose();
+    ground?.material.dispose();
+    renderer?.dispose();
+  }
+}
+
 export default function Isometric({floor,compact=false,action}) {
   const canvas=useRef(null);
   const api=useRef(null);

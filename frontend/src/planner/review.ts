@@ -81,6 +81,7 @@ function* candidates(floor: Floor, issue: Issue): Generator<Repair> {
 }
 
 export function suggestRepair(floor: Floor, issue: Issue): Repair | null {
+  if (issue.repairable === false) return null;
   for (const candidate of candidates(floor,issue)) {
     try { checkPlacement(floor,candidate.next); }
     catch { continue; }

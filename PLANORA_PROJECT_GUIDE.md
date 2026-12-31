@@ -45,10 +45,11 @@ The editor provides these canvas tools:
 The editor also supports:
 
 - Connected wall segments, wall junctions, and shared room boundaries. Room creation reuses coincident wall segments and updates the room graph; moving rooms or selected walls updates connected geometry where permitted.
-- Doors, windows, and passages hosted on a wall. Door settings include hinge side and inward/outward swing. Openings must fit on their host wall and cannot overlap another opening on that wall.
+- Doors, windows, and passages hosted on a wall. Door settings include hinge side and inward/outward swing. Opening height and window sill height are editable in the inspector; omitted values retain legacy defaults. Openings must fit on their host wall and cannot overlap another opening on that wall.
 - Room outlines, names, movable room labels, and derived area/perimeter values.
 - Furniture search, category filtering, favorites, and placement from the built-in catalog.
 - Furniture selection and editing: position, size, rotation, flip, elevation/height, room assignment, cost, visibility, lock state, grouping, duplication, and stacking order.
+- Placement validation checks furniture footprints and mounted-item support. The layout review reports rooms disconnected from an exterior entrance through door/passage connections and flags openings narrower than 500 mm as practical-width advisories. These checks do not trace clear paths around furniture or determine code compliance; 500 mm is not a legal minimum.
 - Movable text notes, dimensions, and other selectable objects. The inspector exposes properties for the current selection.
 - Multiple named floors, with add, rename, duplicate, reorder, delete, and switch actions. The active floor can be shown as a reference while editing another floor.
 - Grid display, grid/object snapping, alignment guides, rulers, minimap, zoom, pan, fit-to-plan, undo/redo, and an isometric preview.
@@ -111,7 +112,7 @@ Projects have `schemaVersion: 1` and contain an ordered list of floors plus the 
 
 - `walls` — endpoints and thickness.
 - `rooms` — polygon boundary points, name, optional color, and optional label position.
-- `openings` — door, window, or passage attached to a wall by id and offset.
+- `openings` — door, window, or passage attached to a wall by id and offset, with optional height and window sill height.
 - `items` — furniture/catalog objects with position, width/depth, rotation, color, optional room association, elevation/height, cost, lock/visibility, grouping, and draw order.
 - `dimensions` — endpoints and optional links to wall/item/opening geometry.
 - `texts` — free text notes with position, font size, and color.

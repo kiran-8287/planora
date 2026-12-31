@@ -3,7 +3,7 @@ import { finish } from './Finishes.jsx';
 
 // Local x/z dimensions are fractions of the item's editable footprint.
 // Each piece is assembled at a natural height, then scaled to the inspector value.
-export function buildFurniture(root,item,{box,mesh,mat}) {
+export function buildFurniture(root,item,{box,mesh,mat,ceilingHeight=2.7}) {
   const g=new T.Group();
   const w=item.width/1000,d=item.depth/1000;
   g.position.set(item.x/1000+w/2,(item.elevation??0)/1000,item.y/1000+d/2);
@@ -115,10 +115,43 @@ export function buildFurniture(root,item,{box,mesh,mat}) {
     b(0,.5,.25,.25,.04,.03,ink);
     round(0,0,.48,.09,.09,.29,wood);
     round(0,0,.68,.61,.61,.23,'#ffe4a3',.69);
-  } else if(/lamp/.test(t)) {
+  } else if(/lamp/.test(t) && !/chandelier|track lights|wall sconce|air purifier tower|vapor humidifier|standing air fan/.test(name)) {
     round(0,0,0,.72,.72,.06,ink);
     round(0,0,.06,.06,.06,1.34,ink);
     round(0,0,1.34,1,1,.37,paint,.7);
+  } else if(t==='ceiling_light'||/chandelier/.test(name)) {
+    b(0,0,ceilingHeight-.12,.3,.3,.035,steel);
+    b(0,0,ceilingHeight-.43,.045,.045,.31,ink);
+    round(0,0,ceilingHeight-.27,.6,.6,.18,paint,.35);
+  } else if(t==='track_light'||/track lights/.test(name)) {
+    b(0,0,ceilingHeight-.09,1,.11,.035,steel);
+    for(const x of [-.32,0,.32]) {
+      b(x,0,ceilingHeight-.34,.13,.13,.23,ink);
+      round(x,0,ceilingHeight-.24,.19,.19,.12,paint,.42);
+    }
+  } else if(t==='wall_sconce'||/wall sconce/.test(name)) {
+    b(0,0,1.4,.64,.12,.22,steel,.025);
+    b(0,0,1.62,.49,.18,.13,paint,.04);
+  } else if(t==='wall_ac'||/ac split unit/.test(name)) {
+    b(0,0,1.72,.98,.3,.27,paint,.035);
+    b(0,.48,1.76,.72,.025,.12,steel);
+  } else if(t==='radiator'||/radiator/.test(name)) {
+    b(0,0,.12,.98,.2,.66,paint,.025);
+    for(let x=-.38;x<=.38;x+=.19) b(x,0,.16,.035,.24,.58,steel);
+  } else if(t==='air_purifier'||/air purifier tower/.test(name)) {
+    b(0,0,0,.7,.7,.78,paint,.08);
+    b(0,.49,.12,.48,.025,.46,steel);
+  } else if(t==='humidifier'||/vapor humidifier/.test(name)) {
+    round(0,0,0,.74,.74,.48,paint,.75);
+    round(0,0,.48,.12,.12,.08,steel);
+  } else if(t==='floor_fan'||/standing air fan/.test(name)) {
+    round(0,0,0,.68,.68,.06,ink);
+    round(0,0,.06,.055,.055,1.05,steel);
+    round(0,0,1.05,.78,.78,.12,ink);
+    for(let i=0;i<3;i++) {
+      const blade=round(0,0,1.11,.2,.68,.025,paint);
+      blade.rotation.y=i*Math.PI/3;
+    }
   } else if(/shower/.test(t)) {
     b(0,0,0,1,1,.1,paint);
     const glass=mat('#add9d9');
@@ -156,7 +189,7 @@ export function buildFurniture(root,item,{box,mesh,mat}) {
       b(-.22,0,.905,.24,.35,.026,wood,.01);
       round(.26,0,.905,.16,.35,.09,cream,1.28);
     }
-  } else if(t==='stove') {
+  } else if(t==='stove'||/oven.*hob|hob.*oven/.test(name)) {
     b(0,0,0,.98,.97,.86,steel);
     b(0,.49,.16,.82,.025,.53,ink);
     b(0,.52,.63,.68,.04,.04,steel);
@@ -165,6 +198,10 @@ export function buildFurniture(root,item,{box,mesh,mat}) {
       round(x,z,.905,.35,.35,.012,steel);
       round(x,z,.917,.29,.29,.006,ink);
     }
+  } else if(t==='dishwasher'||/dishwasher/.test(name)) {
+    b(0,0,0,.98,.95,.86,steel,.025);
+    b(0,.49,.08,.84,.02,.72,paint,.018);
+    b(0,.49,.74,.72,.026,.035,ink);
   } else if(/sink|counter|island/.test(t)) {
     b(0,0,0,.96,.96,.83,paint);
     b(0,0,.83,1,1,.072,cream,.015);

@@ -147,30 +147,33 @@ export function buildRoom(floor) {
       const x=hole.offset/1000, w=hole.width/1000, a=x-w/2,b=x+w/2;
       solid(cursor,a);
       if(hole.type==='window') {
-        span(a,b,0,.84*openingScale); span(a,b,0,cut,low);
-        span(a,b,2.28*openingScale,H);
+        const sill=hole.sillHeight!=null?hole.sillHeight/1000:.84*openingScale;
+        const windowHeight=hole.height!=null?hole.height/1000:1.44*openingScale;
+        const head=sill+windowHeight;
+        span(a,b,0,sill); span(a,b,0,cut,low);
+        span(a,b,head,H);
         const frame=new T.Group();
-        frame.scale.y=openingScale;
         full.add(frame);
         const glass=mat('#a0d5de');
         glass.transparent=true; glass.opacity=.38; glass.depthWrite=false;
-        box(frame,w,1.44,.018,x,1.56,0,glass).castShadow=false;
-        for(const pos of [a+.025,x,b-.025]) box(frame,.05,1.44,.08,pos,1.56,0,'#527676');
-        for(const y of [.85,2.26]) box(frame,w,.06,thick+.1,x,y,0,'#fff9ed');
+        box(frame,w,windowHeight,.018,x,sill+windowHeight/2,0,glass).castShadow=false;
+        for(const pos of [a+.025,x,b-.025]) box(frame,.05,windowHeight,.08,pos,sill+windowHeight/2,0,'#527676');
+        for(const y of [sill+.01,head-.01]) box(frame,w,.06,thick+.1,x,y,0,'#fff9ed');
       } else if(hole.type==='door') {
-        span(a,b,2.12*openingScale,H);
+        const doorHeight=hole.height!=null?hole.height/1000:2.12*openingScale;
+        span(a,b,doorHeight,H);
         const frame=new T.Group();
-        frame.scale.y=openingScale;
         full.add(frame);
-        for(const pos of [a,b]) box(frame,.055,2.12,thick+.024,pos,1.06,0,'#bc9269');
+        for(const pos of [a,b]) box(frame,.055,doorHeight,thick+.024,pos,doorHeight/2,0,'#bc9269');
         const hinge=new T.Group();
         const left=hole.hinge!=='right';
         hinge.position.x=left?a:b;
         hinge.rotation.y=(hole.swing==='outward'?1:-1)*(left?1:-1)*1.2;
         frame.add(hinge);
         const sign=left?1:-1;
-        box(hinge,w,.035+2,.044,sign*w/2,1.045,0,mat('#cf9e6d','oak'));
-        box(hinge,.095,.042,.15,sign*w*.87,1,0,'#473a2f');
+        const leafHeight=Math.max(.035,doorHeight-.085);
+        box(hinge,w,leafHeight,.044,sign*w/2,doorHeight/2-.015,0,mat('#cf9e6d','oak'));
+        box(hinge,.095,.042,.15,sign*w*.87,doorHeight*.47,0,'#473a2f');
       }
       cursor=b;
     }
@@ -183,8 +186,10 @@ export function buildRoom(floor) {
     const side=Number(back)-Number(front);
     walls.push({full,low,standalone:railing || (!front && !back),nx:nx*side,nz:nz*side});
   }
+  const ceilingHeight=floor.walls.reduce((height,wall)=>Math.max(height,(wall.height??2700)/1000),
+    floor.walls.length?0:2.7);
   for(const item of floor.items) {
-    if(!item.hidden) buildFurniture(root,item,{box,mesh,mat});
+    if(!item.hidden) buildFurniture(root,item,{box,mesh,mat,ceilingHeight});
   }
   return {root, walls, dispose(){
     for(const g of geometries) g.dispose();

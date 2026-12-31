@@ -1,4 +1,4 @@
-import { checkPlacement } from './placement.ts';
+import { checkPlacement, scanFloor } from './placement.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -8,6 +8,7 @@ import {
   roomArea, snapPoint, translateRoom, translateWalls, updateEntity,
 } from './model.ts';
 import { insertRoomStarter, rectangle, ROOM_STARTERS } from './templates.ts';
+import { catalog } from './catalog.js';
 
 const apartments = [1,2,3].flatMap(n => ['', '-coastal', '-japandi'].map(style => n+'bhk'+style));
 const roomDraft = (x, y, width, depth, name = 'Room') => ({ name, points: rectangle(x, y, width, depth) });
@@ -286,6 +287,7 @@ test('furnished starters fit inside finished walls, clear door sweeps and avoid 
   for (const key of ['studio', 'apartment', ...apartments, ...ROOM_STARTERS.map(room => room.id).filter(id => id !== 'room')]) {
     const floor = activeFloor(createProject('Test', key));
     const solids = [];
+    assert.ok(!scanFloor(floor).some(issue => issue.message.includes('no route')), key+' has an unreachable room');
     // All template walls are axis aligned. Reserve the entire swing square.
     const swings = floor.openings.filter(o => o.type === 'door').map(door => {
       const wall = floor.walls.find(w => w.id === door.wallId);
@@ -389,6 +391,31 @@ test('BHK plans have the stated bedrooms and a clear route from the entrance int
   }
 });
 
+test('layout review finds rooms cut off from an exterior entrance', () => {
+  const single = addRoom(createFloor(),roomDraft(0,0,4000,3000,'Room'));
+  assert.ok(scanFloor(single).some(issue => issue.message.includes('no route')));
+  let floor = addRoom(createFloor(), roomDraft(0, 0, 4000, 3000, 'Living room'));
+  floor = addRoom(floor, roomDraft(4000, 0, 4000, 3000, 'Bedroom'));
+  const unreachable = () => scanFloor(floor).filter(issue => issue.message.includes('no route'));
+  assert.deepEqual(unreachable().map(issue => issue.targets[0].name), ['Living room', 'Bedroom']);
+
+  const exterior = floor.walls.find(wall => wall.y1 === 0 && wall.y2 === 0 && Math.min(wall.x1,wall.x2) === 0);
+  const shared = floor.walls.find(wall => wall.x1 === 4000 && wall.x2 === 4000);
+  floor = addOpening(floor,{wallId:exterior.id,type:'door',offset:2000,width:900});
+  floor = addOpening(floor,{wallId:shared.id,type:'window',offset:600,width:900});
+  assert.deepEqual(unreachable().map(issue => issue.targets[0].name), ['Bedroom']);
+  floor = addOpening(floor,{wallId:shared.id,type:'passage',offset:1600,width:900});
+  assert.equal(unreachable().length,0);
+});
+
+test('narrow doors warn without rejecting existing plans', () => {
+  const room = addRoom(createFloor(),roomDraft(0,0,4000,3000));
+  const wall = room.walls.find(candidate => candidate.y1 === 3000 && candidate.y2 === 3000);
+  const floor = addOpening(room,{wallId:wall.id,type:'door',offset:2000,width:100});
+  assert.ok(scanFloor(floor).some(issue => issue.message.includes('narrower than 500 mm')));
+  assert.ok(scanFloor(floor).some(issue => issue.message.includes('no route')));
+});
+
 test('wall strokes stop at boundaries and corners but can form T junctions', () => {
   const studio = activeFloor(createProject('Test','studio'));
   const saved = JSON.stringify(studio);
@@ -416,6 +443,47 @@ test('placement checks full rotated footprints, including walls drawn over exist
   const copy = duplicateItems(floor,floor.items,100);
   assert.equal(copy.items.length,2);
   checkPlacement(floor,copy);
+});
+
+test('mounted items need an in-room support and may intersect only their host wall', () => {
+  const room = addRoom(createFloor(),roomDraft(0,0,5000,4000));
+  const outside = addItem(room,{type:'mirror',name:'Mirror',x:12000,y:12000,width:1000,depth:100});
+  assert.throws(() => checkPlacement(room,outside), /within a room/);
+  assert.ok(scanFloor(outside).some(issue => issue.message.includes('within a room')));
+
+  const floating = addItem(room,{type:'mirror',name:'Mirror',x:1500,y:1500,width:1000,depth:100});
+  assert.throws(() => checkPlacement(room,floating), /wall-mounted surface/);
+
+  const supported = addItem(room,{type:'mirror',name:'Mirror',x:1000,y:75,width:1000,depth:100});
+  checkPlacement(room,supported);
+});
+
+test('default vertical furniture heights allow valid stacking and still reject intersections', () => {
+  const room = addRoom(createFloor(),roomDraft(0,0,4000,3000));
+  const table = addItem(room,{type:'coffee_table',name:'Coffee table',x:1000,y:1000,width:800,depth:800});
+  const vaseAbove = addItem(table,{type:'decor',name:'Vase',x:1250,y:1250,width:300,depth:300,elevation:500,verticalHeight:300});
+  checkPlacement(room,vaseAbove);
+  const vaseIntersecting = addItem(table,{type:'decor',name:'Vase',x:1250,y:1250,width:300,depth:300,elevation:400,verticalHeight:300});
+  assert.throws(() => checkPlacement(room,vaseIntersecting), /overlaps Coffee table/);
+});
+
+test('openings retain validated vertical dimensions and catalog assets use matching render types', () => {
+  const room = addRoom(createFloor(),roomDraft(0,0,5000,4000));
+  const wall = room.walls.find(candidate => candidate.y1 === 0 && candidate.y2 === 0);
+  const door = addOpening(room,{wallId:wall.id,type:'door',offset:2000,width:900,height:2000});
+  assert.equal(door.openings[0].height,2000);
+  assert.throws(() => addOpening(room,{wallId:wall.id,type:'door',offset:2000,width:900,height:2800}), /fit within the wall/);
+  const tallDoor = addOpening(room,{wallId:wall.id,type:'door',offset:2000,width:900,height:2600});
+  assert.throws(() => checkPlacement(tallDoor,updateEntity(tallDoor,'wall',wall.id,{height:2200})), /height and sill/);
+  const window = addOpening(room,{wallId:wall.id,type:'window',offset:2000,width:1200,height:1300,sillHeight:900});
+  assert.equal(window.openings[0].height,1300);
+  assert.equal(window.openings[0].sillHeight,900);
+  const lowWall = updateEntity(room,'wall',wall.id,{height:1000});
+  const passage = addOpening(lowWall,{wallId:wall.id,type:'passage',offset:2000,width:900});
+  checkPlacement(lowWall,passage);
+  assert.equal(catalog.find(item => item.id === 'toilet-suite').type,'toilet');
+  assert.equal(catalog.find(item => item.id === 'oven-hob').type,'stove');
+  assert.equal(catalog.find(item => item.id === 'dishwasher-unit').type,'dishwasher');
 });
 
 test('door clearance works in both edit directions and respects swing side', () => {

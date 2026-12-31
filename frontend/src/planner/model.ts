@@ -30,6 +30,8 @@ export type Opening = {
   type: 'door' | 'window' | 'passage';
   offset: number;
   width: number;
+  height?: number;
+  sillHeight?: number;
   hinge?: 'left' | 'right';
   swing?: 'inward' | 'outward';
 };
@@ -401,8 +403,21 @@ export function validateOpening(floor: Floor, draft: OpeningDraft): Opening {
     type: draft.type,
     width: modelLength(draft.width, 'Opening width', 100, 12000),
     offset: coordinate(draft.offset, 'Opening offset'),
+    ...(draft.type !== 'passage' && draft.height != null
+      ? { height: modelLength(draft.height, 'Opening height', 100, 12000) } : {}),
+    ...(draft.type === 'window' && draft.sillHeight != null
+      ? { sillHeight: modelLength(draft.sillHeight, 'Window sill height', 0, 30000) } : {}),
     ...(draft.type === 'door' ? { hinge: draft.hinge === 'right' ? 'right' : 'left', swing: draft.swing === 'outward' ? 'outward' : 'inward' } as const : {}),
   };
+  const wallHeight = wall.height ?? 2700;
+  const defaultScale = Math.min(1, wallHeight / 2400);
+  const openingHeight = opening.type === 'passage'
+    ? wallHeight
+    : opening.height ?? (opening.type === 'door' ? 2120 : 1440) * defaultScale;
+  const sillHeight = opening.type === 'window' ? opening.sillHeight ?? 840 * defaultScale : 0;
+  if (sillHeight + openingHeight > wallHeight) {
+    throw new Error('The opening height and sill must fit within the wall.');
+  }
   const start = opening.offset - opening.width / 2;
   const end = opening.offset + opening.width / 2;
   if (start < -0.5 || end > wallLength(wall) + 0.5) throw new Error('The opening does not fit within this wall.');
