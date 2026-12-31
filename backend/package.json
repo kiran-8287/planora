@@ -1,6 +1,7 @@
 {
   "name": "roomplanner-backend",
   "version": "1.0.0",
+  "private": true,
   "description": "Backend server for 2D Room Planner to persist layouts",
   "main": "server.js",
   "scripts": {

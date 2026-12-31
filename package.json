@@ -1,8 +1,8 @@
 {
   "name": "room-planner-app",
   "version": "1.0.0",
+  "private": true,
   "description": "2D Room Generator and Layout Planner",
-  "main": "index.js",
   "scripts": {
     "install:all": "npm install --prefix backend && npm install --prefix frontend",
     "start": "node scripts/start-dev.js",
@@ -17,6 +17,5 @@
     "react",
     "express"
   ],
-  "author": "Antigravity",
   "license": "ISC"
 }
