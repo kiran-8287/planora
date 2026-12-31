@@ -26,7 +26,13 @@ function storageError(cause) {
 function openDatabase() {
   if (typeof indexedDB === 'undefined') return Promise.reject(storageError());
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE_NAME, 1);
+    let request;
+    try {
+      request = indexedDB.open(DATABASE_NAME, 1);
+    } catch (error) {
+      reject(storageError(error));
+      return;
+    }
     let blocked = false;
     request.onupgradeneeded = () => {
       const database = request.result;

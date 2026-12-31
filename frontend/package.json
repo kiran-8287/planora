@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "node --test src/planner/model.test.mjs src/planner/pdf.test.mjs src/CanvasGeometry.test.mjs && npm run typecheck",
     "test:e2e": "playwright test",
+    "test:e2e:production": "playwright test --config playwright.production.config.js",
     "typecheck": "tsc --project tsconfig.json",
     "check": "npm test && npm run build"
   },
@@ -21,6 +22,7 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.0",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",

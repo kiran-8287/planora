@@ -55,7 +55,14 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The GitHub Actions workflow runs backend and planner tests, production build, dependency audits, and browser checks before publishing the static app to GitHub Pages.
+The browser checks include desktop/mobile workflows, automated WCAG 2.1 AA scans, and a production-build offline reopen smoke test. Run the production smoke test after building:
+
+```sh
+npm run build --prefix frontend
+npm run test:e2e:production --prefix frontend
+```
+
+Playwright screenshots, traces, and reports are written under the ignored `frontend/test-results/` directory. The GitHub Actions workflow runs backend and planner tests, production build, dependency audits, and both browser suites before publishing the static app to GitHub Pages.
 
 ## Project layout
 
@@ -64,6 +71,3 @@ The GitHub Actions workflow runs backend and planner tests, production build, de
 - `frontend/src/Editor.jsx`, `PlannerPanels.jsx`, and `ProjectHome.jsx`: editing workspace, inspectors, project library, and dialogs.
 - `backend/server.js`: loopback legacy layout API for importing older saved layouts.
 - `PLANORA_PROJECT_GUIDE.md`: product overview, implemented features, architecture, data flow, storage, API, and development commands.
-- `docs/planora-editor-expected.png`: browser-captured desktop workspace after the UI changes.
-- `docs/planora-mobile-expected.png`: browser-captured phone layout.
-- `docs/planora-editor-concept-blue.png`: the expected visual direction using Planora's original color palette.

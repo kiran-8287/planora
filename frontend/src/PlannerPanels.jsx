@@ -119,7 +119,7 @@ export function Library({ project, placement, onPlace, favorites, onFavorite }) 
       {visible.map(entry => <div className="catalog-entry" key={entry.id}>
         <button type="button" className="catalog-tile" draggable aria-pressed={placement?.id === entry.id}
           onDragStart={event => event.dataTransfer.setData('application/x-planora-item', JSON.stringify(entry))}
-          onClick={() => onPlace(entry)} aria-label={'Place ' + entry.name}>
+          onClick={() => onPlace(entry)}>
           <span className="catalog-thumb"><LibrarySymbol entry={entry} /></span>
           <strong>{entry.name}</strong>
           <small>{formatLength(entry.width, project.units)} × {formatLength(entry.depth, project.units)}</small>

@@ -77,7 +77,7 @@ The Share dialog offers an all-floor PDF or editable project-file download. It d
 | Backend | JavaScript, Node.js, Express 5 | Local/legacy layouts API used to import older server-stored designs |
 | Build and development server | Vite 8 | Frontend development, module bundling, production build, and `/api` development proxy |
 | Icons | `lucide-react` | Interface icons |
-| Automated checks | Node test runner, TypeScript compiler, Playwright | Planner/export unit checks, type checking, and desktop/mobile browser flows |
+| Automated checks | Node test runner, TypeScript compiler, Playwright, axe-core | Planner/export unit checks, type checking, desktop/mobile workflows, WCAG 2.1 AA scans, and a production offline smoke test |
 | Project/config data | JSON | `package.json`, Vite/TypeScript/Playwright settings, and portable project files |
 
 The repository also uses HTML for the Vite document shell and `.mjs` files for Node-based frontend tests. The frontend package is an ES module package; the backend uses CommonJS.
@@ -124,7 +124,7 @@ The model validates identifiers, names, coordinate/length ranges, polygons, wall
 
 Edits flow through the planner model rather than being kept only as canvas pixels. `useWorkspace.js` stores the current project, queues updates, and maintains up to 100 undo operations. Undo and redo restore project snapshots, then the normal save flow persists them.
 
-After an edit, the workspace waits about 450 ms before saving. It writes a recovery snapshot first when possible, then saves the project to IndexedDB and increments its revision. A failed primary save or recovery write is surfaced through the editor status/notifications. The app attempts to save when the document becomes hidden and warns when closing with unsaved work. Revision checks detect edits from another tab and show a conflict instead of silently overwriting the newer saved project.
+After an edit, the workspace waits about 450 ms before saving. It attempts a recovery snapshot first, then saves the project to IndexedDB and increments its revision. Recovery-write failure does not block the primary save; primary-save failures are surfaced through the editor status/notifications. The app attempts to save when the document becomes hidden and warns when closing with unsaved work. Revision checks detect edits from another tab and show a conflict instead of silently overwriting the newer saved project.
 
 ### Browser storage and portability
 
@@ -147,13 +147,6 @@ The production service worker caches the app shell and built assets after a succ
 │   ├── server.js                 Express legacy layout API
 │   ├── server.test.js            API tests
 │   └── package.json
-├── docs/
-│   ├── planora-editor-expected.png
-│   ├── planora-mobile-expected.png
-│   ├── planora-home-expected.png
-│   ├── planora-home-mobile-expected.png
-│   ├── planora-home-saved-expected.png
-│   └── other editor/home design references
 ├── frontend/
 │   ├── public/sw.js              Production offline shell cache
 │   ├── src/
@@ -179,9 +172,10 @@ The production service worker caches the app shell and built assets after a succ
 │   │       ├── pdf.js            PDF byte generation
 │   │       ├── offline.js        Service worker registration
 │   │       └── *.test.mjs        Planner and export tests
-│   ├── e2e/                      Browser workflow tests
+│   ├── e2e/                      Browser workflow and production offline tests
 │   ├── vite.config.js            Dev server and local API proxy
-│   ├── playwright.config.js      Browser test configuration
+│   ├── playwright.config.js      Desktop/mobile browser test configuration
+│   ├── playwright.production.config.js Production preview/offline test configuration
 │   ├── tsconfig.json             TypeScript checking configuration
 │   └── package.json
 ├── scripts/start-dev.js          Detect/reuse or start local Planora services
@@ -231,10 +225,11 @@ npm start --prefix backend
 | `npm run build` | Build the frontend for production |
 | `npm test` | Run backend and frontend unit checks; frontend check includes TypeScript type checking |
 | `npm run test:e2e` | Run Playwright desktop and mobile browser workflows |
+| `npm run build --prefix frontend` then `npm run test:e2e:production --prefix frontend` | Run the production offline browser check |
 | `npm run audit` | Run npm dependency audits for backend and frontend |
 | `npm run install:all` | Install both package workspaces |
 
-Frontend-only equivalents include `npm run dev --prefix frontend`, `npm run build --prefix frontend`, `npm test --prefix frontend`, and `npm run test:e2e --prefix frontend`. Backend tests can run with `npm test --prefix backend`.
+Frontend-only equivalents include `npm run dev --prefix frontend`, `npm run build --prefix frontend`, `npm test --prefix frontend`, `npm run test:e2e --prefix frontend`, and `npm run test:e2e:production --prefix frontend` (after building). Backend tests can run with `npm test --prefix backend`.
 
 ## 7. Legacy API reference
 
@@ -281,8 +276,9 @@ The repository includes:
 
 - Node test-runner tests for the backend API, plan model/topology, canvas geometry, and PDF generation.
 - TypeScript checking for the frontend model.
-- Playwright browser workflows targeting desktop Chromium and a Pixel 7 viewport profile.
-- A GitHub Actions workflow that installs packages, runs tests, builds the frontend, audits dependencies, runs browser checks, and deploys the static frontend to GitHub Pages.
+- Playwright browser workflows targeting desktop Chromium and a Pixel 7 viewport profile, with axe-core WCAG 2.1 AA scans.
+- A production-preview smoke test that checks service-worker control and reopening a saved project offline.
+- A GitHub Actions workflow that installs packages, runs tests, builds the frontend, audits dependencies, runs both browser suites, and deploys the static frontend to GitHub Pages.
 
 Static deployment serves the compiled frontend. It does not provide account services or hosted project persistence. Browser IndexedDB remains the project's save location in a deployed site, just as it is locally.
 
@@ -299,4 +295,4 @@ Static deployment serves the compiled frontend. It does not provide account serv
 ## 11. Further project documentation
 
 - [README.md](README.md) — short install, feature, and check summary.
-- [`docs/`](docs/) — expected UI captures and design references for the home page, editor, and mobile layouts.
+- Playwright screenshots, traces, and reports are generated under the ignored `frontend/test-results/` directory.

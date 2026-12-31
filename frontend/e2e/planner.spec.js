@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { fileURLToPath } from 'node:url';
+import AxeBuilder from '@axe-core/playwright';
 
-test('create a measured room, place furniture, save, and reopen it', async ({ page }) => {
+test('create a measured room, place furniture, save, and reopen it', async ({ page }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
@@ -21,8 +21,8 @@ test('create a measured room, place furniture, save, and reopen it', async ({ pa
   await roomForm.getByLabel('Depth').fill('3');
   await roomForm.getByRole('button', { name: 'Add room' }).click();
   if (mobile) await page.getByRole('button', { name: 'Toggle library and floors' }).click();
-  await expect(page.getByRole('button', { name: 'Measured room' })).toBeVisible();
-  await page.getByRole('button', { name: 'Measured room' }).click();
+  await expect(page.getByRole('button', { name: 'Measured room', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Measured room', exact: true }).click();
   if (mobile) await page.getByRole('button', { name: 'Toggle properties' }).click();
   await expect(page.getByText('12.00 m²')).toBeVisible();
 
@@ -42,7 +42,7 @@ test('create a measured room, place furniture, save, and reopen it', async ({ pa
   await page.reload();
   await expect(page.locator('.project-name')).toContainText('Browser check');
   if (mobile) await page.getByRole('button', { name: 'Toggle library and floors' }).click();
-  await expect(page.getByRole('button', { name: 'Measured room' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Measured room', exact: true })).toBeVisible();
   if (mobile) await page.getByRole('button', { name: 'Toggle properties' }).click();
   await expect(page.locator('.floor-summary div').filter({ hasText: 'Objects' }).locator('dd')).toHaveText('1');
   if (!mobile) {
@@ -56,7 +56,7 @@ test('create a measured room, place furniture, save, and reopen it', async ({ pa
     await page.locator('.tool-button').filter({ hasText: 'Select' }).click();
   }
   expect(errors).toEqual([]);
-  if (!mobile) await page.screenshot({ path: fileURLToPath(new URL('../../docs/planora-editor-expected.png', import.meta.url)) });
+  if (!mobile) await page.screenshot({ path: testInfo.outputPath('planora-editor-expected.png') });
   await page.getByRole('button', { name: 'Planora projects' }).click();
   await expect(page.getByRole('button', { name: 'Browser check', exact: true })).toBeVisible();
   await expect(page.locator('.project-preview-drawing')).toBeVisible();
@@ -69,17 +69,17 @@ test('create a measured room, place furniture, save, and reopen it', async ({ pa
     const dismiss = page.getByRole('button', { name: 'Dismiss message' });
     if (await dismiss.count()) await dismiss.click();
     await page.evaluate(() => document.activeElement?.blur());
-    await page.screenshot({ path: fileURLToPath(new URL('../../docs/planora-home-saved-expected.png', import.meta.url)) });
+    await page.screenshot({ path: testInfo.outputPath('planora-home-saved-expected.png') });
   }
 });
 
-test('the editor fits its viewport and keeps drawing controls available', async ({ page }) => {
+test('the editor fits its viewport and keeps drawing controls available', async ({ page }, testInfo) => {
   await page.goto('/');
   await expect(page.locator('.project-empty')).toBeVisible();
   if (page.viewportSize().width <= 700) {
-    await page.screenshot({ path: fileURLToPath(new URL('../../docs/planora-home-mobile-expected.png', import.meta.url)) });
+    await page.screenshot({ path: testInfo.outputPath('planora-home-mobile-expected.png') });
   } else {
-    await page.screenshot({ path: fileURLToPath(new URL('../../docs/planora-home-expected.png', import.meta.url)) });
+    await page.screenshot({ path: testInfo.outputPath('planora-home-expected.png') });
   }
   await page.getByRole('button', { name: 'New project' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Create project' }).click();
@@ -88,8 +88,39 @@ test('the editor fits its viewport and keeps drawing controls available', async 
   expect(overflow).toBe(false);
   await expect(page.locator('.tool-button').filter({ hasText: 'Wall' })).toBeAttached();
   if (page.viewportSize().width <= 700) {
-    await page.screenshot({ path: fileURLToPath(new URL('../../docs/planora-mobile-expected.png', import.meta.url)) });
+    await page.screenshot({ path: testInfo.outputPath('planora-mobile-expected.png') });
   }
+});
+
+test('surfaces browser storage failures instead of reporting a successful save', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', {
+      configurable: true,
+      value: { open() { throw new DOMException('Storage denied', 'SecurityError'); } },
+    });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText('could not access this browser');
+  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Create project' }).click();
+  await expect(page.locator('.save-state')).toHaveClass(/error/);
+  await expect(page.locator('.save-state')).toContainText('Save failed');
+});
+
+test('home and editor pass automated WCAG 2.1 AA checks', async ({ page }) => {
+  await page.goto('/');
+  const home = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(home.violations).toEqual([]);
+
+  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Create project' }).click();
+  await expect(page.locator('.drawing-region')).toBeVisible();
+  const editor = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(editor.violations).toEqual([]);
 });
 
 test('rooms and wall segments can be dragged from the drawing surface', async ({ page }) => {

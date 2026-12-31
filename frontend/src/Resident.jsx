@@ -169,7 +169,7 @@ export function Resident({ spot, onMove }) {
 
   const next = (spot + 1) % spots.length;
   return <button ref={cat} className="resident" data-mascot={pose}
-    aria-label={away ? 'Pet the cat' : 'Move the cat to the '+spots[next][0]}
+    aria-label={away ? 'Pet the cat' : (!spot ? 'Move me in! ' : '') + 'Move the cat to the '+spots[next][0]}
     onClick={() => away ? pet(n => n + 1) : onMove(next)}>
     {!away && !spot && <span>Move me in!</span>}
     <Cat pose={pose}/>

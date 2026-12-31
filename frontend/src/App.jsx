@@ -173,7 +173,7 @@ export default function App() {
       const target = document.getElementById('main-content');
       if (target) { target.tabIndex = -1; target.focus(); }
     }}>Skip to workspace</a>
-    <input className="sr-only" type="file" ref={fileInput} accept=".json,application/json" tabIndex={-1} onChange={importFile} />
+    <input className="sr-only" type="file" ref={fileInput} accept=".json,application/json" aria-label="Import Planora project file" tabIndex={-1} onChange={importFile} />
     {project ? <Editor key={project.id} workspace={workspace} notify={notify} onHome={home}
       onCopy={record => open(copyProject(record, 'recovery'), { draft: true })} /> :
       <><header className="project-bar home-bar"><div className="home-bar-inner">

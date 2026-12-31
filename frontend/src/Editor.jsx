@@ -528,7 +528,7 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
         </button>
       </div>
       <div className="bar-actions">
-        <button className="button costs-button" onClick={() => setModal({ type: 'costs' })} aria-label="Cost estimate">
+        <button className="button costs-button" onClick={() => setModal({ type: 'costs' })}>
           <Calculator size={15} /><span>Costs</span>
         </button>
         <button className="button share-button" onClick={() => setModal({ type: 'share' })} aria-label="Share"><Share2 size={15} /><span>Share</span></button>

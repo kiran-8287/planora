@@ -73,7 +73,7 @@ export function CapabilitiesSection({ onNew }) {
       <div className="board-frame"><i data-perch="board"/><div className="draft-board"><Blueprint step={step}/></div></div>
       <div className="tool-list">
         {stages.map(([Icon, title, description], i) =>
-          <button key={title} aria-label={title} aria-pressed={step === i} aria-describedby={step === i ? "stage-"+i : undefined} onClick={() => setStep(i)}>
+          <button key={title} aria-pressed={step === i} aria-describedby={step === i ? "stage-"+i : undefined} onClick={() => setStep(i)}>
             <Icon/><span>{title}<small id={"stage-"+i} aria-hidden={step !== i}><span>{description}</span></small></span><ArrowRight/>
           </button>)}
         <button className="try-room" onClick={() => onNew('living')}>Try the living room <ArrowRight size={18}/></button>
