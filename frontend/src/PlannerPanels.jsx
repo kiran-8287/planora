@@ -1,10 +1,12 @@
+import { FinishPicker, finish } from './Finishes.jsx';
+import FloorOverview from './FloorOverview.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Box, Copy, DoorOpen, Eye, EyeOff, Files, FolderOpen, Group, Heart, Layers, Lock, Plus, Search, Square, Trash2, Type, Unlock, X } from 'lucide-react';
 import { addDimension, addItem, addOpening, addRoom, addText, addWall, formatArea, formatLength, parseLength, roomArea, roomAtPoint, wallLength } from './planner/model.ts';
 import { catalog, categories } from './planner/catalog.js';
 import { currencies, currencyScale, formatMoney, tools } from './planner/controls.js';
 import { previewExport } from './planner/export.js';
-import { FurnitureSymbol } from './DrawingScene.jsx';
+import { DrawingScene, FurnitureSymbol, drawingBounds } from './DrawingScene.jsx';
 import { rectangleInterior } from './planner/templates.ts';
 
 export function Modal({ title, onClose, children, wide = false }) {
@@ -83,50 +85,37 @@ function LibrarySymbol({ entry }) {
   </svg>;
 }
 
-const QUICK_CATEGORIES = [
-  ['', 'All'],
-  ['favorites', 'Favorites'],
-  ['Sofas', 'Sofas'],
-  ['Armchairs', 'Chairs'],
-  ['Beds', 'Beds'],
-  ['Tables, chairs', 'Dining'],
-  ['Kitchen', 'Kitchen'],
-  ['Bathroom', 'Bath'],
-  ['Office furniture', 'Office'],
-  ['Storage', 'Storage'],
-  ['Plants', 'Plants'],
-];
-
-const PALETTE_SWATCHES = ['#BFDBFE', '#DCFCE7', '#FDE68A', '#FED7AA', '#E2E8F0', '#F1F5F9'];
-
 export function Library({ project, placement, onPlace, favorites, onFavorite }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
+  const library = useRef(null);
+  // When filtering deep in the catalogue, start with the first matching row.
+  function resetResults() {
+    const panel = library.current.closest('.left-panel');
+    const offset = library.current.getBoundingClientRect().top - panel.querySelector('.panel-tabs').getBoundingClientRect().bottom;
+    if (offset < 0) panel.scrollTop += offset;
+  }
   const normalized = query.trim().toLowerCase();
   const visible = catalog.filter(item =>
     (!category || (category === 'favorites' ? favorites.includes(item.id) : item.category === category)) &&
     (!normalized || [item.name, item.category, item.type.replaceAll('_', ' ')].some(value => value.toLowerCase().includes(normalized))));
-  return <section className="library panel-section" aria-label="Furniture library">
-    <div className="section-heading">
-      <h2>Library</h2>
-      <span className="section-kicker">{visible.length}</span>
+  return <section ref={library} className="library panel-section" aria-label="Furniture library">
+    <div className="library-controls">
+      <div className="section-heading">
+        <h2>Library</h2>
+        <span className="section-kicker">{visible.length}</span>
+      </div>
+      <label className="search-field"><Search size={15} /><input type="search" placeholder="Search furniture"
+        aria-label="Search furniture" value={query} onChange={event => { resetResults(); setQuery(event.target.value); }} /></label>
+      <label className="sr-only" htmlFor="library-category">Category</label>
+      <select id="library-category" value={category} onChange={event => { resetResults(); setCategory(event.target.value); }}>
+        <option value="">All categories</option>
+        <option value="favorites">Favorites</option>
+        {categories.map(name => <option key={name}>{name}</option>)}
+      </select>
     </div>
-    <label className="search-field"><Search size={15} /><input type="search" placeholder="Search furniture"
-      aria-label="Search furniture" value={query} onChange={event => setQuery(event.target.value)} /></label>
-    <div className="catalog-chips" role="group" aria-label="Quick categories">
-      {QUICK_CATEGORIES.map(([value, label]) => (
-        <button key={value || 'all'} type="button" className="catalog-chip"
-          aria-pressed={category === value} onClick={() => setCategory(value)}>{label}</button>
-      ))}
-    </div>
-    <label className="sr-only" htmlFor="library-category">Category</label>
-    <select id="library-category" value={category} onChange={event => setCategory(event.target.value)}>
-      <option value="">All categories</option>
-      <option value="favorites">Favorites</option>
-      {categories.map(name => <option key={name}>{name}</option>)}
-    </select>
-    {visible.length === 0 && <p className="small muted">No furniture matches this filter.</p>}
-    <div className="catalog-grid">
+    {visible.length === 0 && <div className="empty-library"><p>No furniture matches this filter.</p><button className="button compact" onClick={() => { setCategory(""); setQuery(""); }}>Clear filters</button></div>}
+    <div className="catalog-grid" key={category}>
       {visible.map(entry => <div className="catalog-entry" key={entry.id}>
         <button type="button" className="catalog-tile" draggable aria-pressed={placement?.id === entry.id}
           onDragStart={event => event.dataTransfer.setData('application/x-planora-item', JSON.stringify(entry))}
@@ -152,7 +141,7 @@ export function selectedEntities(floor, selection) {
 }
 
 const distanceFields = {
-  wall: [['x1', 'Start X'], ['y1', 'Start Y'], ['x2', 'End X'], ['y2', 'End Y'], ['thickness', 'Thickness']],
+  wall: [['x1', 'Start X'], ['y1', 'Start Y'], ['x2', 'End X'], ['y2', 'End Y'], ['thickness', 'Thickness'], ['height', 'Wall height']],
   item: [['x', 'X'], ['y', 'Y'], ['width', 'Width'], ['depth', 'Depth'], ['verticalHeight', 'Height'], ['elevation', 'Elevation']],
   opening: [['offset', 'Center along wall'], ['width', 'Width']],
   dimension: [['x1', 'Start X'], ['y1', 'Start Y'], ['x2', 'End X'], ['y2', 'End Y'], ['offset', 'Label offset']],
@@ -174,7 +163,8 @@ function ToolForm({ tool, floor, project, placement, onCommit }) {
   const [error, setError] = useState('');
   const defaults = value => formatLength(value, project.units);
   const field = (name, label, value, minimum) => <label className="field" key={name}>
-    <span>{label}{minimum ? '' : ''}</span><input name={name} required defaultValue={defaults(value)} />
+    <span className="field-label-row"><span>{label}{minimum ? '' : ''}</span><small aria-hidden="true">{project.units === 'metric' ? 'metric' : 'ft / in'}</small></span>
+    <input name={name} required defaultValue={defaults(value)} />
   </label>;
   let content;
   let action;
@@ -258,7 +248,7 @@ function ToolForm({ tool, floor, project, placement, onCommit }) {
   </form>;
 }
 
-export function Inspector({ project, floor, selection, tool, placement, onCommit, onPatch, onDelete, onDuplicate, onLayer, onGroup }) {
+export function Inspector({ applyFinishes, selectRoom, project, floor, selection, tool, placement, onCommit, onPatch, onDelete, onDuplicate, onLayer, onGroup, onLocate, onToolSelect }) {
   const refs = selectedEntities(floor, selection);
   const mode = tools.find(entry => entry.id === tool);
   const [keepRatio, setKeepRatio] = useState(false);
@@ -268,12 +258,20 @@ export function Inspector({ project, floor, selection, tool, placement, onCommit
     <ToolForm key={[project.units, floor.id, tool, placement?.id].join(':')} tool={tool} project={project} floor={floor} placement={placement} onCommit={onCommit} />
   </section>;
   if (!refs.length) return <section className="panel-section inspector-content">
-    <h2>{floor.name}</h2><p className="small muted">Select an object or drawing element to edit its properties.</p>
+    <h2>{floor.name}</h2><p className="small muted">Select a room, wall or object to edit it.</p>
+    {!floor.rooms.length && !floor.walls.length && !floor.items.length && !floor.openings.length && !floor.dimensions.length && !floor.texts.length && <div className="getting-started">
+      <strong>Start your plan</strong>
+      <p>Choose a measured room to get a layout quickly, or draw walls one segment at a time.</p>
+      <button className="button primary" onClick={() => onToolSelect('room')}><Square size={15} />Add a room</button>
+      <button className="button" onClick={() => onToolSelect('wall')}><Layers size={15} />Draw walls</button>
+      <small>Choose Add a room to enter its width and depth.</small>
+    </div>}
     <dl className="floor-summary">
       <div><dt>Rooms</dt><dd>{floor.rooms.length}</dd></div>
       <div><dt>Walls</dt><dd>{floor.walls.length}</dd></div>
       <div><dt>Objects</dt><dd>{floor.items.length}</dd></div>
     </dl>
+    <FloorOverview floor={floor} units={project.units} selectRoom={selectRoom}/>
   </section>;
   if (refs.length > 1) {
     const items = refs.filter(ref => ref.kind === 'item');
@@ -281,6 +279,9 @@ export function Inspector({ project, floor, selection, tool, placement, onCommit
     const grouped = items.some(ref => ref.entity.groupId);
     return <section className="panel-section inspector-content">
       <h2>{refs.length} elements selected</h2>
+      {['item','wall','room'].includes(refs[0].kind) && refs.every(ref=>ref.kind === refs[0].kind) &&
+        <FinishPicker kind={refs[0].kind} entity={refs[0].entity}
+          patch={changes => applyFinishes(refs[0].kind,refs.map(ref=>ref.id),changes)}/>}
       <p className="small muted">{walls.length
         ? 'Drag a selected wall to move the selected wall segments. Connected junctions follow automatically.'
         : 'Drag the selection or use arrow keys to move unlocked objects together.'}</p>
@@ -298,14 +299,21 @@ export function Inspector({ project, floor, selection, tool, placement, onCommit
   return <section className="panel-section inspector-content" key={id}>
     <header className="inspector-heading">
       <span className="small muted">{entityNames[kind]}</span>
-      <h2>{entity.name || (kind === 'opening' ? entity.type[0].toUpperCase() + entity.type.slice(1) : entityNames[kind])}</h2>
+      <div className="inspector-title-row">
+        <h2>{entity.name || (kind === 'opening' ? entity.type[0].toUpperCase() + entity.type.slice(1) : entityNames[kind])}</h2>
+        <button className="button compact" type="button" onClick={() => onLocate?.(refs[0])} title="Center this element in the drawing">Locate on canvas</button>
+      </div>
     </header>
+    {['room','wall','item'].includes(kind) && <FinishPicker kind={kind} entity={entity} patch={patch} />}
+    {kind === 'wall' && floor.walls.length > 1 && <button className="button compact" type="button"
+      onClick={()=>applyFinishes('wall',floor.walls.map(w=>w.id),finish('wall',entity))}>Apply to all walls on this floor</button>}
     {(kind === 'room' || kind === 'wall') && <p className="small muted">
       {kind === 'room'
         ? 'Drag inside the room to move its walls and unlocked furniture. Drag the room name to reposition that label by itself.'
         : 'Drag the wall to move it. Connected walls follow at junctions; drag an endpoint handle to reshape it.'}
     </p>}
     <div className="fields">
+      {distanceFields[kind] && <p className="unit-note">Lengths are shown in {project.units === 'metric' ? 'metric units' : 'feet and inches'}. You can type a different supported unit in a field.</p>}
       {(kind === 'room' || kind === 'item') && <Field label="Name" value={entity.name} onCommit={name => {
         if (!name.trim()) throw new Error('Enter a name.');
         patch({ name: name.trim() }, 'Rename ' + kind);
@@ -320,7 +328,7 @@ export function Inspector({ project, floor, selection, tool, placement, onCommit
       {kind === 'text' && <Field label="Text" value={entity.text} onCommit={text => patch({ text }, 'Edit text')} />}
       {kind === 'wall' && <dl className="floor-summary"><div><dt>Wall length</dt><dd>{length(wallLength(entity))}</dd></div></dl>}
       {distanceFields[kind] && <div className="field-grid">
-        {distanceFields[kind].map(([key, label]) => <Field key={key} label={label} value={length(entity[key] ?? 0)} disabled={entity.locked}
+        {distanceFields[kind].filter(([key]) => kind !== 'item' || !['verticalHeight', 'elevation'].includes(key)).map(([key, label]) => <Field key={key} label={label} value={length(entity[key] ?? (key === 'height' ? 2700 : 0))} disabled={entity.locked}
           onCommit={value => {
             const amount = readLength(value, project.units, label);
             const changes = { [key]: amount };
@@ -333,9 +341,17 @@ export function Inspector({ project, floor, selection, tool, placement, onCommit
         <label className="checkbox-row"><input type="checkbox" checked={keepRatio} onChange={event => setKeepRatio(event.target.checked)} />Lock aspect ratio</label>
         <Field label="Rotation" value={entity.rotation} inputMode="decimal" suffix="°" disabled={entity.locked}
           onCommit={value => patch({ rotation: numberFrom(value, 'rotation') }, 'Rotate object')} />
-        <label className="field"><span>Room assignment</span><select value={entity.roomId ?? ''} onChange={event => patch({ roomId: event.target.value || undefined }, 'Assign object to room')}>
-          <option value="">Automatic</option>{floor.rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}
-        </select></label>
+        <details className="inspector-advanced">
+          <summary>More properties</summary>
+          <div className="fields">
+            <div className="field-grid">{distanceFields.item.filter(([key]) => ['verticalHeight', 'elevation'].includes(key)).map(([key, label]) => <Field key={key} label={label} value={length(entity[key] ?? 0)} disabled={entity.locked}
+              onCommit={value => patch({ [key]: readLength(value, project.units, label) }, 'Edit ' + label.toLowerCase())} />)}</div>
+            <small className="muted">A height of zero uses the furniture’s default 3D height.</small>
+            <label className="field"><span>Room assignment</span><select value={entity.roomId ?? ''} onChange={event => patch({ roomId: event.target.value || undefined }, 'Assign object to room')}>
+              <option value="">Automatic</option>{floor.rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}
+            </select></label>
+          </div>
+        </details>
       </>}
       {kind === 'text' && <>
         <Field label="Text size (mm)" value={entity.fontSize} inputMode="numeric"
@@ -356,25 +372,7 @@ export function Inspector({ project, floor, selection, tool, placement, onCommit
           </select></label>
         </div>}
       </>}
-      {(kind === 'item' || kind === 'room') && (
-        <div className="inspector-group">
-          <span className="inspector-group-title">Appearance</span>
-          <div className="field color-field">
-            <span>Fill color</span>
-            <div className="swatch-row">
-              {PALETTE_SWATCHES.map(swatch => (
-                <button key={swatch} type="button" className="color-swatch" style={{ background: swatch }}
-                  aria-label={'Set fill color ' + swatch}
-                  aria-pressed={(entity.color ?? '').toUpperCase() === swatch}
-                  onClick={() => patch({ color: swatch }, 'Change fill color')} />
-              ))}
-              <input type="color" aria-label="Custom fill color"
-                value={/^#[0-9a-f]{6}$/i.test(entity.color ?? '') ? entity.color : '#bfdbfe'}
-                onChange={event => patch({ color: event.target.value }, 'Change fill color')} />
-            </div>
-          </div>
-        </div>
-      )}
+
     </div>
     <div className="inspector-actions">
       {kind === 'item' && <>
@@ -400,6 +398,7 @@ export function FloorLayers({ project, floor, selection, onSelect, onPatch }) {
   const needle = filter.trim().toLowerCase();
   return <section className="panel-section layer-panel">
     <h2>Layers</h2>
+    <p className="layer-help">Choose an element to edit it. Focus the canvas and use arrow keys to nudge selected furniture.</p>
     <label className="search-field"><Search size={16} /><input type="search" placeholder="Search layers" aria-label="Search layers" value={filter} onChange={event => setFilter(event.target.value)} /></label>
     {sections.map(([kind, entities, Icon]) => {
       const rows = entities.map((entity, index) => {
@@ -425,7 +424,7 @@ export function FloorLayers({ project, floor, selection, onSelect, onPatch }) {
         })}
       </div>;
     })}
-    {sections.every(([, entities]) => !entities.length) && <p className="small muted">Add an element to see it here.</p>}
+    <p className="layer-empty small muted">{needle ? 'No layers match this search.' : 'Add an element to see it here.'}</p>
   </section>;
 }
 
@@ -466,7 +465,9 @@ export function Costs({ project, onPrice, onExport }) {
     {rows.length > 0 ? <div className="table-scroll"><table className="cost-table">
       <thead><tr><th>Object</th><th>Floor / room</th><th>Unit cost ({project.currency})</th></tr></thead>
       <tbody>{rows.map(({ level, item, room }) => <tr key={level.id + item.id}>
-        <td>{item.name}</td><td>{level.name} / {room?.name ?? 'Unassigned'}</td>
+        <td><div className="cost-item"><LibrarySymbol entry={item}/><div>{item.name}
+          <small>{level.name} / {room?.name ?? 'Unassigned'}</small></div></div></td>
+        <td>{level.name} / {room?.name ?? 'Unassigned'}</td>
         <td><Field label={'Unit cost for ' + item.name} value={moneyInput(item, project.currency)} inputMode="decimal"
           onCommit={raw => {
             const value = raw.trim();
@@ -510,15 +511,26 @@ export function Settings({ project, options, onApply, onClose }) {
 }
 
 export function ExportDialog({ project, onClose, onExport }) {
-  const [format, setFormat] = useState('pdf');
-  const [scope, setScope] = useState('floor');
-  const [paper, setPaper] = useState('a4');
-  const [orientation, setOrientation] = useState('landscape');
-  const [scale, setScale] = useState('fit');
-  const [annotations, setAnnotations] = useState(true);
-  const [pngDpi, setPngDpi] = useState(144);
+  const saved = (key, fallback) => {
+    try { const value = JSON.parse(localStorage.getItem('planora.export.' + key)); return value ?? fallback; }
+    catch { return fallback; }
+  };
+  const [format, setFormat] = useState(() => saved('format', 'pdf'));
+  const [scope, setScope] = useState(() => saved('scope', 'floor'));
+  const [paper, setPaper] = useState(() => saved('paper', 'a4'));
+  const [orientation, setOrientation] = useState(() => saved('orientation', 'landscape'));
+  const [scale, setScale] = useState(() => saved('scale', 'fit'));
+  const [annotations, setAnnotations] = useState(() => saved('annotations', true));
+  const [pngDpi, setPngDpi] = useState(() => saved('pngDpi', 144));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    try {
+      for (const [key, value] of Object.entries({ format, scope, paper, orientation, scale, annotations, pngDpi })) {
+        localStorage.setItem('planora.export.' + key, JSON.stringify(value));
+      }
+    } catch {}
+  }, [format, scope, paper, orientation, scale, annotations, pngDpi]);
   const options = { format, scope, paper, orientation, scale: scale === 'fit' ? scale : Number(scale), annotations, pngDpi };
   let preview;
   if (format === 'pdf') {
@@ -544,7 +556,8 @@ export function ExportDialog({ project, onClose, onExport }) {
         </select></label>}
       </div>
       {format === 'pdf' && <>
-        <div className="field-grid">
+        <p className="small muted">PDF uses technical symbols. Choose SVG or PNG to include illustrated furniture and textures.</p>
+        <div className="field-grid sheet-options">
           <label className="field"><span>Paper</span><select value={paper} onChange={event => setPaper(event.target.value)}>
             <option value="a4">A4</option><option value="a3">A3</option><option value="letter">US Letter</option>
           </select></label>
@@ -556,10 +569,12 @@ export function ExportDialog({ project, onClose, onExport }) {
           </select></label>
         </div>
         {preview && <div className="export-preview">
-          <strong>{preview.pages.length} {preview.pages.length === 1 ? 'sheet' : 'sheets'}</strong>
+          <strong>Page preview · {preview.pages.length} {preview.pages.length === 1 ? 'sheet' : 'sheets'}</strong>
           {preview.pages.map(page => <div key={page.floorId}>
+            <ExportFloorPreview floor={project.floors.find(floor => floor.id === page.floorId)} units={project.units} />
             <span>{page.name}</span><small>{page.fits ? Math.round(page.drawingWidthMm) + ' × ' + Math.round(page.drawingHeightMm) + ' mm drawing' : 'Drawing exceeds this sheet'}</small>
           </div>)}
+          <small>{scale === 'fit' ? 'Fit to page adjusts the drawing to the available paper area.' : `At 1:${scale}, 1 mm on paper represents ${scale} mm in the plan.`}</small>
         </div>}
       </>}
       {format === 'png' && <label className="field"><span>Resolution</span><select value={pngDpi} onChange={event => setPngDpi(Number(event.target.value))}>
@@ -573,6 +588,16 @@ export function ExportDialog({ project, onClose, onExport }) {
   </Modal>;
 }
 
+function ExportFloorPreview({ floor, units }) {
+  if (!floor) return null;
+  const bounds = drawingBounds(floor, { showLabels: false, showDimensions: false });
+  const padding = Math.max(200, Math.max(bounds.width, bounds.height) * 0.12);
+  const viewBox = [bounds.minX - padding, bounds.minY - padding, bounds.width + padding * 2, bounds.height + padding * 2].join(' ');
+  return <svg className="export-floor-preview" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label={floor.name + ' page preview'}>
+    <DrawingScene furnished={false} floor={floor} units={units} showLabels={false} showDimensions={false} />
+  </svg>;
+}
+
 export function ShareDialog({ onClose, onExport }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -583,11 +608,15 @@ export function ShareDialog({ onClose, onExport }) {
     finally { setBusy(false); }
   }
   return <Modal title="Share project" onClose={onClose}>
-    <p>Send an editable project file for Planora or a PDF drawing for review. Both options include every floor.</p>
+    <p>Download all floors in one file, then send it to your collaborator.</p>
     <InlineError error={error} />
-    <div className="dialog-actions">
-      <button className="button" onClick={() => exportCopy('pdf')} disabled={busy}><Files size={16} />Download PDF</button>
-      <button className="button primary" onClick={() => exportCopy('json')} disabled={busy}><FolderOpen size={16} />Download project file</button>
+    <div className="share-options">
+      <button onClick={() => exportCopy('json')} disabled={busy} aria-label="Download project file">
+        <FolderOpen/><span><strong>Download project file</strong>Reopen and edit in Planora</span>
+      </button>
+      <button onClick={() => exportCopy('pdf')} disabled={busy} aria-label="Download PDF">
+        <Files/><span><strong>Download PDF</strong>Review or print the floor plans</span>
+      </button>
     </div>
   </Modal>;
 }

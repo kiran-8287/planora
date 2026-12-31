@@ -18,7 +18,7 @@ import {
 import { PlanMinimap, PlanRulers, PlanSelection } from './PlanOverlays.jsx';
 import './PlanCanvas.css';
 
-const BLUE = '#2563eb';
+const ACCENT = 'var(--selection-outline)';
 const MIN_DRAW = 100;
 const CLICK_DISTANCE = 4;
 const LINE_TOOLS = new Set(['wall', 'room', 'measure', 'dimension']);
@@ -96,7 +96,7 @@ function selectionWith(entities, additions) {
 }
 
 function DraftOverlay({ draft, tape, hover, tool, polygonPoints, scale, units, precision, placement }) {
-  const pen = { stroke: BLUE, strokeWidth: 1.5 / scale, fill: 'none', pointerEvents: 'none' };
+  const pen = { stroke: ACCENT, strokeWidth: 1.5 / scale, fill: 'none', pointerEvents: 'none' };
   const dash = [5 / scale, 4 / scale].join(' ');
   const measurement = draft?.mode === 'measure' ? draft : tape;
 
@@ -108,7 +108,7 @@ function DraftOverlay({ draft, tape, hover, tool, polygonPoints, scale, units, p
             {...pen} strokeDasharray={dash} />
           {polygonPoints.map((point, index) => (
             <circle key={index} cx={point.x} cy={point.y} r={3.5 / scale} fill="#ffffff"
-              stroke={BLUE} strokeWidth={1.5 / scale} />
+              stroke={ACCENT} strokeWidth={1.5 / scale} />
           ))}
         </>
       )}
@@ -118,26 +118,26 @@ function DraftOverlay({ draft, tape, hover, tool, polygonPoints, scale, units, p
       )}
       {draft?.mode === 'room' && (
         <polygon points={pointList(rectPoints(draft.start, draft.end))} {...pen}
-          fill="#2563eb12" strokeDasharray={dash} />
+          fill="#00746418" strokeDasharray={dash} />
       )}
       {draft?.mode === 'box' && (
         <polygon points={pointList(rectPoints(draft.start, draft.end))} {...pen}
-          fill="#2563eb14" strokeDasharray={dash} />
+          fill="#0074641c" strokeDasharray={dash} />
       )}
       {draft?.mode === 'dimension' && !samePoint(draft.start, draft.end) && (
         <DimensionGraphic dimension={dimensionsAt(draft.start, draft.end, { offset: -220 })}
-          units={units} color={BLUE} precision={precision} fontSize={12 / scale} />
+          units={units} color={ACCENT} precision={precision} fontSize={12 / scale} />
       )}
       {draft?.mode === 'wall' && !samePoint(draft.start, draft.end) && (
         <DimensionGraphic dimension={dimensionsAt(draft.start, draft.end, { offset: -260 })}
-          units={units} color={BLUE} precision={precision} fontSize={12 / scale} />
+          units={units} color={ACCENT} precision={precision} fontSize={12 / scale} />
       )}
       {measurement && !samePoint(measurement.start, measurement.end) && (
         <>
           <line x1={measurement.start.x} y1={measurement.start.y}
             x2={measurement.end.x} y2={measurement.end.y} {...pen} strokeDasharray={dash} />
           <DimensionGraphic dimension={dimensionsAt(measurement.start, measurement.end, { offset: -200 })}
-            units={units} color={BLUE} precision={precision} fontSize={12 / scale} />
+            units={units} color={ACCENT} precision={precision} fontSize={12 / scale} />
         </>
       )}
       {hover?.openingPreview && (
@@ -150,7 +150,7 @@ function DraftOverlay({ draft, tape, hover, tool, polygonPoints, scale, units, p
       )}
       {hover?.showSnap && (
         <circle cx={hover.point.x} cy={hover.point.y} r={4 / scale} fill="#ffffff"
-          stroke={BLUE} strokeWidth={1.5 / scale} />
+          stroke={ACCENT} strokeWidth={1.5 / scale} />
       )}
     </g>
   );
@@ -159,7 +159,7 @@ function DraftOverlay({ draft, tape, hover, tool, polygonPoints, scale, units, p
 export default function PlanCanvas({
   project, floor: currentFloor, referenceFloor = null, tool = 'select', placement = null,
   selection = [], onSelectionChange, onCommit, onToolChange, onStatus,
-  grid = true, snap = true, gridStep = 100, isometric = false, cameraAction,
+  furnished = true, grid = true, snap = true, gridStep = 100, cameraAction,
   showMinimap = false, showAreas = false, onToggleSnap, onToggleAreas,
 }) {
   const floor = currentFloor ?? EMPTY_FLOOR;
@@ -187,18 +187,18 @@ export default function PlanCanvas({
   const previousSize = useRef(null);
   const previousFloor = useRef(null);
   const previousAction = useRef(null);
-  const normalCamera = useRef(null);
+
 
   const bounds = useMemo(() => drawingBounds(floor, { units, precision }), [floor, units, precision]);
   const fitBounds = useMemo(() => {
-    if (!referenceFloor || isometric) return bounds;
+    if (!referenceFloor) return bounds;
     const other = drawingBounds(referenceFloor, { units });
     const minX = Math.min(bounds.minX, other.minX);
     const minY = Math.min(bounds.minY, other.minY);
     const maxX = Math.max(bounds.maxX, other.maxX);
     const maxY = Math.max(bounds.maxY, other.maxY);
     return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
-  }, [bounds, referenceFloor, units, isometric]);
+  }, [bounds, referenceFloor, units]);
 
   function applyCamera(next) {
     cameraRef.current = next;
@@ -206,7 +206,7 @@ export default function PlanCanvas({
   }
 
   function fit() {
-    applyCamera(fitCamera(fitBounds, size, isometric));
+    applyCamera(fitCamera(fitBounds, size));
   }
 
   function focusPoint(point, scale = cameraRef.current.scale) {
@@ -280,27 +280,24 @@ export default function PlanCanvas({
     previousSize.current = size;
     previousFloor.current = floor.id;
     if (!previous || switchedFloor) {
-      applyCamera(fitCamera(fitBounds, size, isometric));
+      applyCamera(fitCamera(fitBounds, size));
     } else if (previous.width !== size.width || previous.height !== size.height) {
       const current = cameraRef.current;
+      // Stay fitted through resizes, preserving a manually panned or zoomed view.
+      const fitted = fitCamera(fitBounds, previous);
+      if (current.scale === fitted.scale && Math.abs(current.x - fitted.x) < 1 && Math.abs(current.y - fitted.y) < 1) {
+        fit();
+        return;
+      }
       applyCamera({
         ...current,
         x: current.x + (size.width - previous.width) / 2,
         y: current.y + (size.height - previous.height) / 2,
       });
     }
-  }, [size, floor.id, fitBounds, isometric]);
+  }, [size, floor.id, fitBounds]);
 
-  useLayoutEffect(() => {
-    if (isometric && !normalCamera.current) {
-      normalCamera.current = { camera: cameraRef.current, floorId: floor.id };
-      applyCamera(fitCamera(fitBounds, size, true));
-    } else if (!isometric && normalCamera.current) {
-      const saved = normalCamera.current;
-      normalCamera.current = null;
-      applyCamera(saved.floorId === floor.id ? saved.camera : fitCamera(fitBounds, size));
-    }
-  }, [isometric, floor.id, fitBounds, size]);
+
 
   useEffect(() => {
     if (!cameraAction || cameraAction.id === previousAction.current) return;
@@ -317,7 +314,7 @@ export default function PlanCanvas({
   useEffect(() => {
     clearDraft();
     cancelGesture();
-  }, [tool, floor.id, isometric]);
+  }, [tool, floor.id]);
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -453,7 +450,7 @@ export default function PlanCanvas({
 
     let active;
     const world = unproject(screen, cameraRef.current);
-    if (event.button === 1 || spaceDown.current || tool === 'pan' || isometric) {
+    if (event.button === 1 || spaceDown.current || tool === 'pan') {
       active = { mode: 'pan', screen, camera: cameraRef.current };
       setPanning(true);
     } else if (tool === 'select') {
@@ -575,10 +572,10 @@ export default function PlanCanvas({
       return;
     }
     const world = unproject(screen, cameraRef.current);
-    if (!isometric) setCursorWorld(world);
+    setCursorWorld(world);
 
     if (!active) {
-      if (!isometric && tool !== 'select' && tool !== 'pan') showHover(world, event);
+      if (tool !== 'select' && tool !== 'pan') showHover(world, event);
       return;
     }
     if (active.pointerId !== event.pointerId) return;
@@ -588,7 +585,7 @@ export default function PlanCanvas({
       return;
     }
     if (active.mode === 'place') {
-      if (!isometric) showHover(world, event);
+      showHover(world, event);
       return;
     }
     if (samePoint(screen, active.screen, CLICK_DISTANCE)) return;
@@ -814,7 +811,7 @@ export default function PlanCanvas({
       event.stopPropagation();
       return;
     }
-    if (isometric || tool === 'select' || tool === 'pan' || event.ctrlKey || event.metaKey) return;
+    if (tool === 'select' || tool === 'pan' || event.ctrlKey || event.metaKey) return;
     const center = unproject({ x: (size.width + RULER_SIZE) / 2, y: (size.height + RULER_SIZE) / 2 }, cameraRef.current);
     const at = hover?.point ?? center;
     if (event.key === 'Enter') {
@@ -842,7 +839,7 @@ export default function PlanCanvas({
 
   function dropItem(event) {
     event.preventDefault();
-    if (isometric) return;
+
     const raw = event.dataTransfer.getData('application/x-planora-item');
     if (!raw) return;
     try {
@@ -895,10 +892,6 @@ export default function PlanCanvas({
   const gridPixels = baseGrid < 10 ? baseGrid * Math.ceil(10 / baseGrid) : baseGrid;
   const majorPixels = gridPixels * 5;
   const transform = 'translate(' + camera.x + ' ' + camera.y + ') scale(' + camera.scale + ')';
-  const [originX, originY] = [(bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2];
-  const projection = isometric
-    ? 'translate(' + originX + ' ' + originY + ') matrix(0.866 0.46 -0.866 0.46 0 0) translate(' + -originX + ' ' + -originY + ')'
-    : undefined;
   const activeMeasurement = (draft?.mode === 'measure' || draft?.mode === 'dimension') ? draft : tape;
   const measurementText = activeMeasurement && !samePoint(activeMeasurement.start, activeMeasurement.end)
     ? formatMeasurement(activeMeasurement.start, activeMeasurement.end, units, precision) : null;
@@ -908,11 +901,11 @@ export default function PlanCanvas({
   const startView = unproject({ x: RULER_SIZE, y: RULER_SIZE }, camera);
   const endView = unproject({ x: size.width, y: size.height }, camera);
   const viewport = { minX: startView.x, minY: startView.y, width: endView.x - startView.x, height: endView.y - startView.y };
-  const hint = isometric ? 'Isometric preview · Drag to pan' : (HINTS[tool] ?? HINTS.select);
+  const hint = tool === 'place' && placement ? 'Tap to place ' + placement.name + ' · Esc to cancel' : (HINTS[tool] ?? HINTS.select);
 
   return (
     <section className="plan-canvas" aria-label="Floor plan editor">
-      <div ref={containerRef} className="plan-viewport" data-tool={isometric ? 'pan' : tool}
+      <div ref={containerRef} className="plan-viewport" data-tool={tool}
         data-panning={panning || undefined} tabIndex={0} aria-label={floor.name + ' drawing canvas'}
         aria-description={hint} onKeyDown={keyDown}
         onKeyUp={(event) => { if (event.code === 'Space') spaceDown.current = false; }}
@@ -931,34 +924,34 @@ export default function PlanCanvas({
           <defs>
             <pattern id={patternId} width={gridPixels} height={gridPixels} patternUnits="userSpaceOnUse"
               patternTransform={'translate(' + (camera.x % gridPixels) + ' ' + (camera.y % gridPixels) + ')'}>
-              <path d={'M 0 ' + gridPixels + ' V 0 H ' + gridPixels} fill="none" stroke="#e8edf5" strokeWidth="0.75" />
+              <path d={'M 0 ' + gridPixels + ' V 0 H ' + gridPixels} fill="none" stroke="#ebe9df" strokeWidth="0.75" />
             </pattern>
             <pattern id={majorPatternId} width={majorPixels} height={majorPixels} patternUnits="userSpaceOnUse"
               patternTransform={'translate(' + (camera.x % majorPixels) + ' ' + (camera.y % majorPixels) + ')'}>
               <rect width={majorPixels} height={majorPixels} fill={'url(#' + patternId + ')'} />
-              <path d={'M 0 ' + majorPixels + ' V 0 H ' + majorPixels} fill="none" stroke="#d5dfec" strokeWidth="1" />
+              <path d={'M 0 ' + majorPixels + ' V 0 H ' + majorPixels} fill="none" stroke="#d5d3c8" strokeWidth="1" />
             </pattern>
           </defs>
-          {grid && !isometric && <rect width={size.width} height={size.height} fill={'url(#' + majorPatternId + ')'} pointerEvents="none" />}
+          {grid && <rect width={size.width} height={size.height} fill={'url(#' + majorPatternId + ')'} pointerEvents="none" />}
           <g transform={transform}>
-            {referenceFloor && !isometric && (
+            {referenceFloor && (
               <g className="plan-reference-floor" aria-hidden="true" pointerEvents="none">
-                <DrawingScene floor={referenceFloor} units={units} showLabels={false} showDimensions={false} />
+                <DrawingScene furnished={false} floor={referenceFloor} units={units} showLabels={false} showDimensions={false} />
               </g>
             )}
-            <g transform={projection}>
-              <DrawingScene floor={renderedFloor} units={units} precision={precision} showAreas={showAreas}
-                translucentRooms={grid && !isometric} interactive={!isometric} />
+            <g>
+              <DrawingScene furnished={furnished} floor={renderedFloor} units={units} precision={precision} showAreas={showAreas}
+                translucentRooms={grid} interactive />
             </g>
-            {!isometric && (
+
               <>
                 {draft?.guides?.x !== undefined && (
                   <line x1={draft.guides.x} y1={startView.y} x2={draft.guides.x} y2={endView.y}
-                    stroke={BLUE} strokeWidth={1 / camera.scale} strokeDasharray={String(5 / camera.scale)} pointerEvents="none" />
+                    stroke={ACCENT} strokeWidth={1 / camera.scale} strokeDasharray={String(5 / camera.scale)} pointerEvents="none" />
                 )}
                 {draft?.guides?.y !== undefined && (
                   <line x1={startView.x} y1={draft.guides.y} x2={endView.x} y2={draft.guides.y}
-                    stroke={BLUE} strokeWidth={1 / camera.scale} strokeDasharray={String(5 / camera.scale)} pointerEvents="none" />
+                    stroke={ACCENT} strokeWidth={1 / camera.scale} strokeDasharray={String(5 / camera.scale)} pointerEvents="none" />
                 )}
                 {tool === 'select' && (
                   <PlanSelection floor={renderedFloor} selection={selection} scale={camera.scale} units={units} precision={precision} />
@@ -966,28 +959,25 @@ export default function PlanCanvas({
                 <DraftOverlay draft={draft} tape={tape} hover={hover} tool={tool} polygonPoints={polygonPoints}
                   scale={camera.scale} units={units} precision={precision} placement={placement} />
               </>
-            )}
           </g>
-          {!isometric && <PlanRulers size={size} camera={camera} units={units} />}
+          <PlanRulers size={size} camera={camera} units={units} />
         </svg>
-        {showMinimap && !isometric && (
+        {showMinimap && (
           <PlanMinimap floor={floor} bounds={bounds} viewport={viewport} onNavigate={(at) => at ? focusPoint(at) : fit()} />
         )}
-        <div className="plan-tool-hint" aria-hidden="true">{hint}</div>
+        {tool !== 'select' && <div key={hint} className="plan-tool-hint" aria-hidden="true">{hint}</div>}
       </div>
       <footer className="plan-canvas-footer">
         <div className="plan-canvas-status">
           <span className="plan-floor-status" title={floor.name}>{floor.name}</span>
-          {!isometric && (
-            <button type="button"
+          <button type="button"
               className={'plan-status-pill ' + (snap ? 'plan-snap-active' : 'plan-snap-off')}
               onClick={onToggleSnap}
               disabled={!onToggleSnap}
               title="Toggle grid & point snapping">
               Snap {snap ? 'on' : 'off'}
             </button>
-          )}
-          {!isometric && onToggleAreas && (
+          {onToggleAreas && (
             <button type="button"
               className={'plan-status-pill plan-areas-pill ' + (showAreas ? 'plan-snap-active' : 'plan-snap-off')}
               onClick={onToggleAreas}
@@ -995,12 +985,12 @@ export default function PlanCanvas({
               Areas {showAreas ? 'on' : 'off'}
             </button>
           )}
-          {!isometric && cursorWorld && (
+          {cursorWorld && (
             <span className="plan-coords" aria-hidden="true">
               X {formatLength(cursorWorld.x, units, precision)} · Y {formatLength(cursorWorld.y, units, precision)}
             </span>
           )}
-          {(measurementText || roomSize) && <output className="plan-canvas-readout">{measurementText || roomSize}</output>}
+          {(measurementText || roomSize) && <output className="plan-canvas-readout" aria-live="polite" aria-atomic="true">{measurementText || roomSize}</output>}
         </div>
         <div className="plan-zoom-controls" aria-label="Canvas view controls">
           <button type="button" onClick={() => stepZoom(-1)} title="Zoom out" aria-label="Zoom out"><Minus size={15} /></button>

@@ -1,0 +1,120 @@
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource/caveat/latin-600.css';
+
+.project-bar.home-bar {
+  background:var(--sun); backdrop-filter:none; min-height:74px; border:0; box-shadow:none;
+}
+.home-bar .brand { font:800 30px var(--display); letter-spacing:-.07em; }
+.home-bar .brand-tag { display:none; }
+.home-bar .brand-mark { background:none; border:0; width:30px; height:33px; }
+.home-bar .brand-mark svg { width:42px; height:42px; flex:none; }
+.home-bar .brand-mark :is(path,rect) { fill:var(--ink-dark); }
+.home-bar .brand-mark path { fill:none; stroke:var(--ink-dark); }
+.home-bar .home-nav-link { font-size:15px; color:var(--ink-dark); }
+.home-bar .home-nav-link:hover { background:none; text-decoration:underline; text-underline-offset:5px; }
+.home-bar .button, .projects-page .button { border-radius:6px; box-shadow:none; min-height:40px; }
+.home-bar .button:not(.primary) { color:var(--ink-dark); border-color:transparent; background:none; }
+.projects-page .home-section, #overview { scroll-margin-top:84px; }
+main.projects-page { background:var(--paper); }
+.home-hero-band { color:var(--ink-dark); background:var(--sun); }
+.home-hero {
+  display:grid; grid-template-columns:44fr 56fr; align-items:center;
+  max-width:1420px; padding:clamp(72px,7vw,110px) 5% clamp(40px,4vw,72px); margin:auto;
+}
+.hero-copy { padding-bottom:7%; }
+.hero-copy h1 { font:800 clamp(92px,9.45vw,150px)/.85 var(--display); letter-spacing:-.06em; margin-left:-.045em; color:inherit; }
+.hero-lead { margin:32px 0; max-width:34ch; font-size:clamp(18px,1.5vw,23px); line-height:1.44; color:inherit; }
+.hero-actions,.demo-actions,.demo-actions button { display:flex; align-items:center; }
+.hero-actions { gap:24px; flex-wrap:wrap; }
+.hero-actions .button.primary { min-height:54px; padding:0 22px; gap:16px; font-size:17px; }
+.hero-actions a { color:inherit; text-underline-offset:5px; font-size:16px; font-weight:600; }
+.apartment-demo { min-width:0; }
+.plan-sheet { position:relative; }
+.apartment { width:100%; display:block; overflow:visible; }
+.demo-actions { gap:8px; justify-content:center; margin-top:4px; }
+.demo-actions button {
+  justify-content:center; gap:4px; min-height:42px; padding:0 11px;
+  color:inherit; font-size:15px; font-weight:600; border:none; background:none;
+}
+.demo-actions button:hover,.demo-actions button[aria-pressed=true] { text-decoration:underline 2px; text-underline-offset:6px; }
+.demo-actions button:last-child { border:1px solid; border-radius:5px; }
+@media(prefers-reduced-motion:reduce) { .home-hero * { transition:none; } }
+@media(max-width:1060px) {
+  .hero-actions { gap:16px; }
+  .hero-actions .button.primary { padding-inline:14px; gap:7px; }
+  .demo-actions { gap:3px; }
+  .demo-actions button { font-size:14px; padding-inline:7px; }
+}
+@media(max-width:900px) {
+  .home-hero { grid-template-columns:1fr; padding:36px 5%; gap:86px; }
+  .hero-copy { padding:0; }
+  .hero-copy h1 { font-size:13.5vw; }
+  .hero-copy br { display:none; }
+  .hero-lead { max-width:45ch; margin:22px 0; }
+  .apartment-demo { width:min(100%,590px); margin:auto; }
+}
+@media(max-width:540px) {
+  .project-bar.home-bar { min-height:60px; padding-inline:8px; }
+  .home-bar .brand { font-size:22px; }
+  .home-bar .brand-mark { width:22px; }
+  .home-bar .brand-mark svg { width:32px; }
+  .home-bar .bar-actions .button { padding-inline:6px; }
+  .home-bar .home-bar-inner { gap:2px; }
+  .home-hero { padding-top:22px; gap:68px; }
+  .hero-copy br { display:block; }
+  .hero-copy h1 { font-size:20vw; }
+  .hero-lead { font-size:17px; }
+  .hero-actions .button.primary { min-height:46px; font-size:14px; }
+  .hero-actions a { font-size:14px; }
+  .demo-actions { justify-content:space-between; gap:0; }
+  .demo-actions button { padding-inline:3px; font-size:12px; }
+  .demo-actions button:last-child svg { display:none; }
+}
+.projection { transform-origin:420px 310px; transition:transform .65s cubic-bezier(.2,.8,.25,1); }
+.projection.angled { transform:scale(.89,.56) rotate(37deg); }
+/* Keep the stationary sheet shadow separate from the animated SVG. */
+.plan-sheet:has(> .apartment)::before {
+  content:""; position:absolute; inset:10.26% 6.7% 6.32% 7.3%;
+  box-shadow:0 7px #b89131, 6px 14px 18px #233e3738;
+  pointer-events:none;
+}
+.apartment { position:relative; }
+.ink [data-plan-kind="room"] { fill:none; }
+.ink [data-plan-kind="wall"] { fill:#263c39; }
+.dimensions { font: 500 27px ui-monospace,monospace; fill:#202120; }
+.finish { transition:opacity .4s; }
+.finish.bare { opacity:0; }
+.trace { display:none; }
+@media(prefers-reduced-motion:no-preference) {
+  .trace { display:block; animation:erase-guide .35s 1.32s forwards; }
+  .trace path { stroke-dasharray:1; animation:draw-guide 1.25s ease-in-out both; }
+  .trace path + path { animation-duration:.78s; animation-delay:.56s; }
+  .ink { animation:ink-plan .45s 1.05s both; }
+  .solid > * { animation:set-furniture .6s cubic-bezier(.18,.86,.34,1.15) 1.4s backwards; }
+  .solid > :nth-child(3n) { animation-delay:1.58s; }
+  .solid > :nth-child(3n + 1) { animation-delay:1.76s; }
+  .hero-actions .button:hover svg { transform:translateX(4px); }
+  .hero-actions svg { transition:transform .2s; }
+}
+@keyframes draw-guide { from {stroke-dashoffset:1} to {stroke-dashoffset:0} }
+@keyframes erase-guide { to {opacity:0} }
+@keyframes ink-plan { from {opacity:0} to {opacity:1} }
+@keyframes set-furniture { from {opacity:0;translate:0 -28px} to {opacity:1;translate:0 0} }
+.compass { width:28px; height:28px; }
+.hinge { transform-origin:20px 12px; transition:transform .35s; }
+.demo-actions button:is(:hover,:focus-visible) .hinge { transform:rotate(26deg); }
+@media(prefers-reduced-motion:no-preference) {
+  .compass { animation:wind-compass .85s ease-in-out; }
+  .surfaces { animation:ink-plan .8s .58s backwards; }
+  .furnish { animation:ink-plan .42s 1.2s backwards; }
+}
+@keyframes wind-compass {
+  0% { transform:rotate(0); }
+  20% { transform:rotate(18deg); }
+  87% { transform:rotate(-367deg); }
+  100% { transform:rotate(-360deg); }
+}
+@media(max-width:540px) {
+  .demo-actions button { padding-inline:3px; }
+  .compass { width:23px; }
+}

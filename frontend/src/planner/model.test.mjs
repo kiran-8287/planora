@@ -3,16 +3,17 @@ import test from 'node:test';
 import {
   activeFloor, addDimension, addItem, addOpening, addRoom, addText, addWall,
   clearRoom, cloneFloor, createFloor, createProject, deleteEntity, formatLength,
-  itemCorners, normalizeProject, parseLength, polygonArea, resolveDimension,
+  itemCorners, openingPoint, normalizeProject, parseLength, polygonArea, resolveDimension,
   roomArea, snapPoint, translateRoom, translateWalls, updateEntity,
 } from './model.ts';
-import { rectangle, ROOM_STARTERS } from './templates.ts';
+import { insertRoomStarter, rectangle, ROOM_STARTERS } from './templates.ts';
 
+const apartments = [1,2,3].flatMap(n => ['', '-coastal', '-japandi'].map(style => n+'bhk'+style));
 const roomDraft = (x, y, width, depth, name = 'Room') => ({ name, points: rectangle(x, y, width, depth) });
 const itemDraft = (x, y, name = 'Sofa') => ({ x, y, name, type: 'sofa', width: 2000, depth: 750 });
 
 test('all starters normalize and round-trip, including the original furnished presets', () => {
-  for (const starter of ['blank', 'studio', 'apartment', ...ROOM_STARTERS.map(({ id }) => id)]) {
+  for (const starter of ['blank', 'studio', 'apartment', ...apartments, ...ROOM_STARTERS.map(({ id }) => id)]) {
     const project = createProject('Project', starter);
     assert.deepEqual(normalizeProject(JSON.parse(JSON.stringify(project))), normalizeProject(project));
     if (['living', 'bedroom', 'kitchen'].includes(starter)) assert.ok(activeFloor(project).items.length > 0);
@@ -239,4 +240,149 @@ test('legacy flat exports can be reopened and invalid or future documents fail w
   assert.throws(() => normalizeProject({ name: 'Only a name' }), /supported Planora project/);
   assert.throws(() => normalizeProject({ ...legacy, schemaVersion: 999 }), /unsupported Planora version/);
   assert.throws(() => normalizeProject({ ...legacy, floors: [] }), /at least one floor/);
+});
+
+test('finishes survive geometry edits, renaming, and a project file round trip', () => {
+  const project = createProject('Materials', 'apartment');
+  let floor = activeFloor(project);
+  const room = floor.rooms[0], wall = floor.walls[0];
+  const sofa = floor.items.find(item => item.type === 'sofa');
+  floor = updateEntity(floor, 'room', room.id, { texture:'parquet', color:'#bb9966' });
+  floor = updateEntity(floor, 'wall', wall.id, { texture:'brick', color:'#883322', height:3100 });
+  floor = updateEntity(floor, 'wall', wall.id, { thickness:180 });
+  floor = updateEntity(floor, 'item', sofa.id, { texture:'stripe', color:'#dd8066' });
+  floor = updateEntity(floor, 'item', sofa.id, { width:1800, rotation:90, name:'Reading spot' });
+  const saved = normalizeProject(JSON.parse(JSON.stringify({...project, floors:[floor]})));
+  const restored = activeFloor(saved);
+  const seat = restored.items.find(item => item.id === sofa.id);
+  assert.equal(seat.variant, sofa.name);
+  assert.equal(seat.texture, 'stripe');
+  assert.equal(seat.color.toLowerCase(), '#dd8066');
+  assert.equal(restored.rooms.find(entry => entry.id === room.id).texture,'parquet');
+  assert.equal(restored.walls.find(entry => entry.id === wall.id).texture,'brick');
+  assert.equal(restored.walls.find(entry => entry.id === wall.id).height,3100);
+});
+
+test('unsupported material identifiers do not enter normalized plans', () => {
+  const project = createProject('Materials', 'apartment');
+  const floor = activeFloor(project);
+  for (const list of [floor.items, floor.rooms, floor.walls]) list[0].texture = 'unsupported';
+  const safe = activeFloor(normalizeProject(project));
+  for (const list of [safe.items,safe.rooms,safe.walls]) assert.equal(list[0].texture, undefined);
+});
+
+function extent(points) {
+  const xs = points.map(p => Math.round(p.x)), ys = points.map(p => Math.round(p.y));
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+function overlaps(a, b) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+test('furnished starters fit inside finished walls, clear door sweeps and avoid solid overlaps', () => {
+  for (const key of ['studio', 'apartment', ...apartments, ...ROOM_STARTERS.map(room => room.id).filter(id => id !== 'room')]) {
+    const floor = activeFloor(createProject('Test', key));
+    const solids = [];
+    // All template walls are axis aligned. Reserve the entire swing square.
+    const swings = floor.openings.filter(o => o.type === 'door').map(door => {
+      const wall = floor.walls.find(w => w.id === door.wallId);
+      const a = openingPoint(wall, door.offset - door.width / 2);
+      const b = openingPoint(wall, door.offset + door.width / 2);
+      const side = door.swing === 'outward' ? -1 : 1;
+      return extent([a, b, { x: a.x - side * (b.y - a.y), y: a.y + side * (b.x - a.x) }]);
+    });
+    assert.ok(swings.length, key);
+    for (const item of floor.items) {
+      const room = floor.rooms.find(r => r.id === item.roomId);
+      const bounds = extent(room.points);
+      const box = extent(itemCorners(item));
+      const name = key + ' / ' + item.name;
+      const inset = floor.walls[0].thickness / 2;
+      assert.ok(box.left >= bounds.left + inset && box.top >= bounds.top + inset &&
+        box.right <= bounds.right - inset && box.bottom <= bounds.bottom - inset, name + ' touches a wall');
+      assert.ok(!swings.some(s => overlaps(box, s)), name + ' obstructs a door');
+      if (item.type.includes('rug')) continue;
+      for (const other of solids) assert.ok(!overlaps(box, other.box), name + ' overlaps ' + other.name);
+      solids.push({box, name});
+    }
+  }
+});
+
+test('inserting a room without furniture keeps its openings, floor finish and offset label', () => {
+  const origin = {x: 7500, y: -4800};
+  const kitchen = insertRoomStarter(createFloor(), 'kitchen', origin, false);
+  assert.equal(kitchen.items.length, 0);
+  assert.equal(kitchen.rooms[0].texture, 'check');
+  assert.equal(kitchen.openings.length, 2);
+  assert.ok(kitchen.rooms[0].labelX > origin.x && kitchen.rooms[0].labelY < 0);
+  const {items} = insertRoomStarter(createFloor(), 'kitchen', origin);
+  const island = items.find(item => item.type === 'island');
+  const sink = items.find(item => item.type === 'sink');
+  assert.equal(island.y - sink.y - sink.depth, 1280);
+});
+
+test('BHK plans have the stated bedrooms and a clear route from the entrance into every room', () => {
+  // Sample a 700 mm square every 50 mm. Treat doors as open and windows as walls.
+  const step = 50, radius = 350;
+  for (const key of apartments) {
+    const count = Number(key[0]);
+    const floor = activeFloor(createProject('Plan', key));
+    if (key.includes('-')) {
+      assert.equal(floor.rooms.filter(r => r.name==='Balcony').length,1,key);
+      assert.equal(floor.walls.filter(w => w.height===1100).length,3,key);
+    }
+    assert.equal(floor.rooms.filter(room => /bedroom/i.test(room.name)).length, count);
+    assert.equal(floor.rooms.filter(room => /bath|en-suite/i.test(room.name)).length, Math.min(count, 2));
+    assert.equal(floor.dimensions.length, 2);
+    const {right, bottom} = extent(floor.rooms.flatMap(room => room.points));
+    const cols = right/step + 1;
+    const cells = new Uint8Array(cols * (bottom/step + 1));
+    function block(box) {
+      const left = Math.max(0, Math.floor((box.left-radius)/step)+1);
+      const end = Math.min(cols, Math.ceil((box.right+radius)/step));
+      for (let row = Math.max(0,Math.floor((box.top-radius)/step)+1);
+        row <= bottom/step && row*step < box.bottom+radius; row++) {
+        cells.fill(1,row*cols+left,row*cols+end);
+      }
+    }
+    for (const item of floor.items) if (!item.type.includes('rug')) block(extent(itemCorners(item)));
+    const entries = [];
+    for (const wall of floor.walls) {
+      const horizontal = wall.y1 === wall.y2;
+      const half = wall.thickness/2;
+      const segments = floor.openings.filter(o => o.wallId === wall.id && o.type !== 'window')
+        .sort((a,b) => a.offset-b.offset);
+      let start = 0;
+      function solid(end) {
+        const rect = extent([openingPoint(wall,start),openingPoint(wall,end)]);
+        if (horizontal) { rect.top -= half; rect.bottom += half; }
+        else { rect.left -= half; rect.right += half; }
+        block(rect);
+      }
+      for (const o of segments) {
+        solid(o.offset-o.width/2);
+        start = o.offset+o.width/2;
+        const p = openingPoint(wall,o.offset);
+        if (p.y === bottom) entries.push(p);
+      }
+      solid(Math.hypot(wall.x2-wall.x1,wall.y2-wall.y1));
+    }
+    assert.equal(entries.length,1);
+    const queue = [bottom/step*cols + Math.round(entries[0].x/step)];
+    assert.equal(cells[queue[0]],0);
+    cells[queue[0]]=2;
+    for (const index of queue) {
+      for (const n of [index-1,index+1,index-cols,index+cols]) {
+        if (cells[n] === 0) { cells[n]=2; queue.push(n); }
+      }
+    }
+    for (const room of floor.rooms) {
+      const r = extent(room.points);
+      assert.ok(queue.some(i => {
+        const x = (i%cols)*step, y = Math.floor(i/cols)*step;
+        return x >= r.left+425 && x <= r.right-425 && y >= r.top+425 && y <= r.bottom-425;
+      }), key+' cannot reach '+room.name);
+    }
+  }
 });

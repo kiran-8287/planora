@@ -3,9 +3,9 @@ import { DrawingScene, DimensionGraphic } from './DrawingScene.jsx';
 import { formatLength, itemCorners, openingPoint, resolveDimension } from './planner/model.ts';
 import { itemHandlePoints, pointList, RULER_SIZE } from './CanvasGeometry.js';
 
-const BLUE = '#2563eb';
-const MUTED = '#475569';
-const BORDER = '#e2e8f0';
+const ACCENT = 'var(--selection-outline)';
+const MUTED = '#474b44';
+const BORDER = '#dfdccf';
 
 function rulerMarks(offset, scale, length, units) {
   const candidates = units === 'imperial'
@@ -38,20 +38,20 @@ export function PlanRulers({ size, camera, units }) {
   const vertical = rulerMarks(camera.y, camera.scale, size.height, units);
   return (
     <g className="plan-rulers" pointerEvents="none" aria-hidden="true">
-      <rect x="0" y="0" width={size.width} height={RULER_SIZE} fill="#f8fafc" />
-      <rect x="0" y="0" width={RULER_SIZE} height={size.height} fill="#f8fafc" />
-      <rect x="0" y="0" width={RULER_SIZE} height={RULER_SIZE} fill="#f1f5f9" />
+      <rect x="0" y="0" width={size.width} height={RULER_SIZE} fill="#fffdf6" />
+      <rect x="0" y="0" width={RULER_SIZE} height={size.height} fill="#fffdf6" />
+      <rect x="0" y="0" width={RULER_SIZE} height={RULER_SIZE} fill="#f0eee4" />
       <line x1={RULER_SIZE} y1={RULER_SIZE - 0.5} x2={size.width} y2={RULER_SIZE - 0.5} stroke={BORDER} />
       <line x1={RULER_SIZE - 0.5} y1={RULER_SIZE} x2={RULER_SIZE - 0.5} y2={size.height} stroke={BORDER} />
       {horizontal.map((mark) => (
         <g key={mark.position}>
-          <line x1={mark.position} x2={mark.position} y1={mark.major ? 18 : 23} y2={RULER_SIZE} stroke="#94a3b8" />
+          <line x1={mark.position} x2={mark.position} y1={mark.major ? 18 : 23} y2={RULER_SIZE} stroke="#96978b" />
           {mark.major && <text x={mark.position + 4} y="13" fill={MUTED}>{rulerLabel(mark.amount, units)}</text>}
         </g>
       ))}
       {vertical.map((mark) => (
         <g key={mark.position}>
-          <line x1={mark.major ? 18 : 23} x2={RULER_SIZE} y1={mark.position} y2={mark.position} stroke="#94a3b8" />
+          <line x1={mark.major ? 18 : 23} x2={RULER_SIZE} y1={mark.position} y2={mark.position} stroke="#96978b" />
           {mark.major && (
             <text x="12" y={mark.position - 4} fill={MUTED}
               transform={'rotate(-90 12 ' + (mark.position - 4) + ')'}>{rulerLabel(mark.amount, units)}</text>
@@ -70,19 +70,19 @@ function endpointHandle(point, name, entity, scale) {
   return (
     <g key={name} data-plan-handle={name} data-plan-id={entity.id} data-plan-kind={entity.kind} className="plan-handle">
       <circle cx={point.x} cy={point.y} r={11 / scale} fill="transparent" />
-      <circle cx={point.x} cy={point.y} r={4.4 / scale} fill="#fff" stroke={BLUE} strokeWidth={1.8 / scale} pointerEvents="none" />
+      <circle cx={point.x} cy={point.y} r={4.4 / scale} fill="#fff" stroke={ACCENT} strokeWidth={1.8 / scale} pointerEvents="none" />
     </g>
   );
 }
 
 export function PlanSelection({ floor, selection, scale, units, precision }) {
   const selected = new Set(selection.map(({ kind, id }) => selectionKey(kind, id)));
-  const outline = { fill: 'none', stroke: BLUE, strokeWidth: 1.7 / scale, pointerEvents: 'none' };
+  const outline = { fill: 'none', stroke: ACCENT, strokeWidth: 1.7 / scale, pointerEvents: 'none' };
   const single = selection.length === 1;
   return (
     <g aria-hidden="true">
       {floor.rooms.filter((room) => selected.has(selectionKey('room', room.id))).map((room) => (
-        <polygon key={room.id} points={pointList(room.points)} {...outline} fill="#2563eb0e" />
+        <polygon key={room.id} points={pointList(room.points)} {...outline} fill="#00746412" />
       ))}
       {floor.walls.filter((wall) => selected.has(selectionKey('wall', wall.id))).map((wall) => (
         <g key={wall.id}>
@@ -101,7 +101,7 @@ export function PlanSelection({ floor, selection, scale, units, precision }) {
       })}
       {floor.dimensions.filter((dimension) => selected.has(selectionKey('dimension', dimension.id))).map((dimension) => (
         <g key={dimension.id} pointerEvents="none">
-          <DimensionGraphic dimension={resolveDimension(floor, dimension)} units={units} color={BLUE} precision={precision} />
+          <DimensionGraphic dimension={resolveDimension(floor, dimension)} units={units} color={ACCENT} precision={precision} />
         </g>
       ))}
       {floor.items.filter((item) => !item.hidden && selected.has(selectionKey('item', item.id))).map((item) => {
@@ -124,9 +124,9 @@ export function PlanSelection({ floor, selection, scale, units, precision }) {
                       <circle cx={point.x} cy={point.y} r={touchArea} fill="transparent" />
                       {name === 'rotate'
                         ? <circle cx={point.x} cy={point.y} r={extent * 1.2} fill="#ffffff"
-                          stroke={BLUE} strokeWidth={1.7 / scale} pointerEvents="none" />
+                          stroke={ACCENT} strokeWidth={1.7 / scale} pointerEvents="none" />
                         : <rect x={point.x - extent} y={point.y - extent} width={2 * extent} height={2 * extent}
-                          fill="#ffffff" stroke={BLUE} strokeWidth={1.7 / scale} pointerEvents="none" />}
+                          fill="#ffffff" stroke={ACCENT} strokeWidth={1.7 / scale} pointerEvents="none" />}
                     </g>
                   );
                 })}
@@ -137,7 +137,7 @@ export function PlanSelection({ floor, selection, scale, units, precision }) {
       })}
       {floor.texts.filter((note) => selected.has(selectionKey('text', note.id))).map((note) => (
         <text key={note.id} x={note.x} y={note.y} textAnchor="start" dominantBaseline="central"
-          fontSize={note.fontSize} fill="none" stroke={BLUE} strokeWidth={Math.max(12, note.fontSize * 0.06)}
+          fontSize={note.fontSize} fill="none" stroke={ACCENT} strokeWidth={Math.max(12, note.fontSize * 0.06)}
           pointerEvents="none">{note.text}</text>
       ))}
     </g>
@@ -163,7 +163,7 @@ export function PlanMinimap({ floor, bounds, viewport, onNavigate }) {
           <DrawingScene floor={floor} showLabels={false} showDimensions={false} />
         </g>
         {viewport && <rect x={viewport.minX} y={viewport.minY} width={viewport.width} height={viewport.height}
-          fill="#2563eb14" stroke={BLUE} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />}
+          fill="#0074641c" stroke={ACCENT} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />}
       </svg>
     </button>
   );

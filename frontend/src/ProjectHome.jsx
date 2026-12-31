@@ -1,45 +1,76 @@
+import { Reveal, CapabilitiesSection } from './Workshop.jsx';
+import ApartmentPreview from './ApartmentPreview.jsx';
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowRight, ArrowUpRight, Box, Copy, FileUp, FolderOpen, Layers, Plus, Search, Sparkles, Trash2,
+  ArrowRight, ArrowUpRight, Copy, FileUp, FolderOpen, Layers, Plus, Search, Trash2,
 } from 'lucide-react';
 import { Modal } from './PlannerPanels.jsx';
 import { readLegacyServerProjects } from './planner/storage.js';
 import { formatArea, roomArea } from './planner/model.ts';
+import { innerRoomPoints } from './planner/geometry.ts';
 import { starterFloor } from './planner/templates.ts';
 import { DrawingScene, drawingBounds } from './DrawingScene.jsx';
 
 const starters = [
   ['blank', 'Blank plan', 'Draw from a clean measured canvas'],
-  ['apartment', 'One-bedroom apartment', 'Connected living, bedroom, bath & entry hall'],
-  ['studio', 'Studio', 'Open living space with bath and kitchenette'],
+  ['1bhk', '1BHK apartment', 'One bath, separate kitchen and laundry'],
+  ['2bhk', '2BHK apartment', 'Two double bedrooms, two baths and a utility room'],
+  ['3bhk', '3BHK apartment', 'Two baths, a study bedroom and dining for six'],
+  ['apartment', 'One-bedroom apartment', 'Open living and dining with a separate bedroom'],
+  ['studio', 'Studio', 'A bookshelf divides the bed from the lounge'],
   ['room', 'Single room', 'A measured 4.2 × 3.6 m rectangle'],
-  ['living', 'Living room', 'Furnished lounge template'],
-  ['bedroom', 'Bedroom', 'Furnished bedroom template'],
-  ['kitchen', 'Kitchen', 'Furnished kitchen template'],
-  ['bathroom', 'Bathroom', 'Furnished bathroom template'],
-  ['office', 'Office', 'Furnished workspace template'],
-  ['dining', 'Dining room', 'Furnished dining template'],
-  ['kids', 'Kids room', 'Furnished kids room template'],
-  ['hallway', 'Hallway', 'Furnished entry corridor template'],
+  ['living', 'Living room', 'Facing chairs and a sofa around a shared table'],
+  ['bedroom', 'Bedroom', 'King bed, sliding wardrobe and a low dresser'],
+  ['kitchen', 'Kitchen', 'Window sink and island with a 1.28 m work aisle'],
+  ['bathroom', 'Bathroom', 'Separate bath and shower with a side vanity'],
+  ['office', 'Office', 'Window desk with a separate reading corner'],
+  ['dining', 'Dining room', 'Four seats, a sideboard and a display cabinet'],
+  ['kids', 'Kids room', 'A study desk by the window and open play space'],
+  ['hallway', 'Hallway', 'Coat storage and a bench along one wall'],
 ];
 
-const TEMPLATE_CARDS = [
-  { id: 'blank', name: 'Blank canvas', detail: 'Empty drafting grid', badge: 'EMPTY' },
-  { id: 'apartment', name: '1-BR Apartment', detail: '4 rooms · 52.1 m²', badge: '8.4 × 6.2 m' },
-  { id: 'studio', name: 'Open studio', detail: '3 zones · 40.2 m²', badge: '7.3 × 5.5 m' },
-  { id: 'living', name: 'Living room', detail: 'Lounge & dining · 54 m²', badge: '9.0 × 6.0 m' },
-  { id: 'kitchen', name: 'Kitchen', detail: 'Island & counters · 43.2 m²', badge: '8.0 × 5.4 m' },
-  { id: 'office', name: 'Home office', detail: 'Desk & storage · 48 m²', badge: '8.0 × 6.0 m' },
+const apartmentStyles = [
+  { id:'classic', label:'Classic', colors:['#b66f48','#edcda5','#749e89'] },
+  { id:'coastal', label:'Coastal', colors:['#478d9e','#bad9dc','#dfb986'] },
+  { id:'japandi', label:'Japandi', colors:['#714b36','#dab78e','#909769'] },
 ];
+
+function layoutId(base, style) {
+  return base.endsWith('bhk') && style !== 'classic' ? base+'-'+style : base;
+}
+
+function StylePicker({style, onChange}) {
+  return <div className="apartment-styles" role="group" aria-label="Apartment layout and style">
+    {apartmentStyles.map(({id,label,colors}) => <button key={id} type="button"
+      aria-pressed={style===id} onClick={()=>onChange(id)}>
+      <span aria-hidden="true">{colors.map(color=><i key={color} style={{background:color}}/>)}</span>
+      {label}
+    </button>)}
+  </div>;
+}
+
+function apartmentDescription(id, style, original) {
+  if (style==='classic') return original;
+  if (style==='coastal') return id==='1bhk' ? 'Open kitchen and a planted lounge balcony' :
+    id==='2bhk' ? 'Island kitchen and a lounge balcony' : 'Island kitchen, writing desk and a lounge balcony';
+  return id==='1bhk' ? 'Rear kitchen and a cedar bench on the balcony' :
+    id==='2bhk' ? 'Galley kitchen and a tea balcony off the lounge' : 'Central dining room, desk and a tea balcony';
+}
+
+function PlanArea({floor}) {
+  const balcony = floor.rooms.find(room=>room.name==='Balcony');
+  const outside = balcony ? roomArea(balcony,floor) : 0;
+  return <>{formatArea(floorTotalArea(floor)-outside,'metric')} indoors{outside>0 && ' + '+formatArea(outside,'metric')+' balcony'}</>;
+}
 
 export function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-        <rect x="6.2" y="4.5" width="2.8" height="15" fill="#0f172a" />
-        <rect x="6.2" y="4.5" width="5.8" height="2.8" fill="#0f172a" />
-        <rect x="9" y="11.35" width="9.3" height="1.7" fill="#2563eb" />
-        <path d="M 12 5.9 A 6.3 6.3 0 0 1 18.3 12.2" stroke="#2563eb" strokeWidth="1.4" fill="none" />
+        <rect x="6.2" y="4.5" width="2.8" height="15" fill="#20221f" />
+        <rect x="6.2" y="4.5" width="5.8" height="2.8" fill="#20221f" />
+        <rect x="9" y="11.35" width="9.3" height="1.7" fill="#20221f" />
+        <path d="M 12 5.9 A 6.3 6.3 0 0 1 18.3 12.2" stroke="#20221f" strokeWidth="1.4" fill="none" />
       </svg>
     </span>
   );
@@ -89,28 +120,63 @@ export function ConfirmDialog({ title, message, onClose, onConfirm }) {
 }
 
 export function NewProject({ initial = 'blank', onClose, onCreate }) {
-  const [starter, setStarter] = useState(initial);
-  const defaultTitle = initial === 'apartment'
+  const [base, initialStyle = 'classic'] = initial.split('-');
+  const [starter, setStarter] = useState(base);
+  const [style, setStyle] = useState(initialStyle);
+  const selected = layoutId(starter,style);
+  const isApartment = starter.endsWith('bhk');
+  const floor = useMemo(()=>starterFloor(selected),[selected]);
+  const index = starters.findIndex(([value]) => value === starter);
+  const [, title, description] = starters[index];
+  const current = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const radio = current.current;
+    if (!radio) return;
+    const option = radio.parentElement;
+    const list = option.parentElement;
+    function revealSelection() {
+      const top = option.offsetTop;
+      const bottom = top + option.offsetHeight;
+      if (top < list.scrollTop) list.scrollTop = top;
+      else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+    }
+    revealSelection();
+    const observer = new ResizeObserver(revealSelection);
+    observer.observe(list);
+    return () => observer.disconnect();
+  },[starter]);
+  const defaultTitle = isApartment ? title + (style==='classic' ? '' : ' · '+apartmentStyles.find(s=>s.id===style).label) : starter === 'apartment'
     ? 'Oak Street Apartment'
-    : initial === 'studio'
+    : starter === 'studio'
       ? 'City Studio'
       : 'Untitled project';
-  const [name, setName] = useState(defaultTitle);
+  const [customName, setName] = useState(null);
+  const name = customName ?? defaultTitle;
   return (
-    <Modal title="New project" onClose={onClose}>
-      <form className="fields" onSubmit={event => { event.preventDefault(); if (name.trim()) onCreate(name.trim(), starter); }}>
+    <Modal title="New project" onClose={onClose} wide>
+      <form className="fields" onSubmit={event => { event.preventDefault(); if (name.trim()) onCreate(name.trim(), selected); }}>
         <label className="field">
           <span>Project name</span>
           <input autoFocus value={name} required maxLength={100} onChange={event => setName(event.target.value)} />
         </label>
         <fieldset className="starter-list">
-          <legend>Starting point</legend>
-          {starters.map(([value, label, description]) => (
-            <label className="starter-option" key={value}>
-              <input type="radio" name="starter" value={value} checked={starter === value} onChange={() => setStarter(value)} />
-              <span><strong>{label}</strong><small>{description}</small></span>
-            </label>
-          ))}
+          <legend>Choose a starting point <span>{index + 1} of {starters.length}</span></legend>
+          <div className="starter-browser">
+            <div className="starter-options">
+              {starters.map(([value,label]) => (
+                <label key={value}>
+                  <input ref={starter===value ? current : null} type="radio" name="starter" value={value}
+                    checked={starter===value} onChange={()=>setStarter(value)}/>
+                  {label}
+                </label>
+              ))}
+            </div>
+            <figure key={starter}>
+              {isApartment && <StylePicker style={style} onChange={setStyle}/>}
+              <TemplatePreview key={selected} id={selected} floor={floor}/>
+              <figcaption><strong>{title}</strong>{isApartment ? <PlanArea floor={floor}/> : description}</figcaption>
+            </figure>
+          </div>
         </fieldset>
         <div className="dialog-actions">
           <button type="button" className="button" onClick={onClose}>Cancel</button>
@@ -140,14 +206,14 @@ export function LegacyDialog({ local, onClose, onImport }) {
             </li>
           ))}
         </ul>
-      ) : <p className="muted">No browser-local designs found.</p>}
+      ) : <p className="muted">No earlier designs found in this browser.</p>}
       <div className="dialog-actions">
         <button className="button" disabled={loading} onClick={async () => {
           setLoading(true); setError('');
           try { setServer(await readLegacyServerProjects()); }
           catch (problem) { setError(problem.message); }
           finally { setLoading(false); }
-        }}>{loading ? 'Checking…' : 'Check local API'}</button>
+        }}>{loading ? 'Checking…' : 'Check local server'}</button>
         {records.length > 1 && <button className="button primary" onClick={() => onImport(records)}>Import all</button>}
       </div>
     </Modal>
@@ -181,7 +247,7 @@ function ProjectPreview({ project }) {
     <div className="project-preview-art" aria-hidden="true">
       {populated ? (
         <svg className="project-preview-drawing" viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
-          <DrawingScene floor={floor} units={project.units} showLabels={false} showDimensions={false} />
+          <DrawingScene preview floor={floor} units={project.units} showLabels={false} showDimensions={false} />
         </svg>
       ) : (
         <div className="project-preview-empty"><Layers size={22} /></div>
@@ -191,82 +257,29 @@ function ProjectPreview({ project }) {
   );
 }
 
-function HeroShowcase({ onTryDemo }) {
-  const [iso, setIso] = useState(false);
-  const [showAreas, setShowAreas] = useState(true);
-  const demoFloor = useMemo(() => starterFloor('apartment'), []);
-  const bounds = useMemo(() => drawingBounds(demoFloor, {
-    units: 'metric', showLabels: true, showDimensions: true, showAreas,
-  }), [demoFloor, showAreas]);
-  const pad = 560;
-  const viewBox = [
-    bounds.minX - pad,
-    bounds.minY - pad,
-    bounds.width + pad * 2,
-    bounds.height + pad * 2,
-  ].join(' ');
-  const [cx, cy] = [(bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2];
-  const isoTransform = iso
-    ? `translate(${cx} ${cy}) matrix(0.866 0.44 -0.866 0.44 0 0) scale(0.76) translate(${-cx} ${-cy})`
-    : undefined;
-
-  return (
-    <div className="hero-showcase" aria-label="Interactive floor plan preview">
-      <div className="showcase-chrome">
-        <div className="showcase-title">
-          <span className="showcase-dot" aria-hidden="true" />
-          <strong>Oak Street Apartment</strong>
-          <span>8.40 × 6.20 m</span>
-        </div>
-        <div className="mode-switch" role="group" aria-label="Preview mode">
-          <button type="button" aria-pressed={!iso} onClick={() => setIso(false)}>2D Plan</button>
-          <button type="button" aria-pressed={iso} onClick={() => setIso(true)}>
-            <Box size={13} /><span>Isometric</span>
-          </button>
-        </div>
-      </div>
-
-      <div className="showcase-viewport">
-        <span className="showcase-crosshair tl" aria-hidden="true">+ 0,0</span>
-        <span className="showcase-crosshair tr" aria-hidden="true">SCALE 1:50</span>
-        <span className="showcase-crosshair bl" aria-hidden="true">UNITS: MM</span>
-        <span className="showcase-crosshair br" aria-hidden="true">52.1 m²</span>
-        <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sample one-bedroom apartment floor plan">
-          <g transform={isoTransform}>
-            <DrawingScene floor={demoFloor} units="metric" showLabels showDimensions={!iso} showAreas={showAreas} />
-          </g>
-        </svg>
-      </div>
-
-      <div className="showcase-footer">
-        <div className="showcase-meta-pills">
-          <span>4 ROOMS · 10 FIXTURES</span>
-          <button
-            type="button"
-            className="button compact quiet"
-            onClick={() => setShowAreas(value => !value)}
-          >
-            {showAreas ? 'Hide areas' : 'Show areas'}
-          </button>
-        </div>
-        <button type="button" className="button compact studio-dark" onClick={onTryDemo}>
-          Open in editor <ArrowRight size={13} />
-        </button>
-      </div>
-    </div>
-  );
+function RoomSizes({floor}) {
+  return <div className="room-sizes" tabIndex={0} role="region" aria-label="Room dimensions">
+    <h3>Clear room sizes</h3>
+    <dl>{[...floor.rooms].sort((a,b) => Number(b.name === 'Main bedroom') - Number(a.name === 'Main bedroom')).map(room => {
+      const [a,b,c] = innerRoomPoints(room,floor);
+      const metres = (mm) => (Math.abs(mm)/1000).toFixed(2);
+      return <div key={room.id}><dt>{room.name}</dt><dd>{metres(b.x-a.x)} × {metres(c.y-b.y)} m</dd></div>;
+    })}</dl>
+    <p><PlanArea floor={floor}/></p>
+  </div>;
 }
 
-function TemplatePreview({ id }) {
-  const floor = useMemo(() => starterFloor(id), [id]);
+export function TemplatePreview({ id, floor: supplied }) {
+  const [sizes, setSizes] = useState(false);
+  const floor = useMemo(() => supplied ?? starterFloor(id), [id, supplied]);
   const populated = floor.walls.length || floor.rooms.length || floor.items.length;
   if (!populated) {
     return (
       <div className="template-preview" aria-hidden="true">
-        <span className="template-badge">EMPTY</span>
+
         <svg viewBox="0 0 180 110" fill="none">
-          <rect x="22" y="16" width="136" height="78" rx="3" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="4 4" />
-          <path d="M90 43V67M78 55H102" stroke="#2563eb" strokeWidth="1.8" strokeLinecap="round" />
+          <rect x="22" y="16" width="136" height="78" rx="3" stroke="#878576" strokeWidth="1.5" strokeDasharray="4 4" />
+          <path d="M90 43V67M78 55H102" stroke="#20221f" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       </div>
     );
@@ -275,83 +288,50 @@ function TemplatePreview({ id }) {
   const pad = Math.max(240, Math.max(bounds.width, bounds.height) * 0.12);
   const viewBox = [bounds.minX - pad, bounds.minY - pad, bounds.width + pad * 2, bounds.height + pad * 2].join(' ');
   return (
-    <div className="template-preview" aria-hidden="true">
-      <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
-        <DrawingScene floor={floor} units="metric" showLabels={false} showDimensions={false} />
-      </svg>
+    <div className="template-preview">
+      {id?.includes('bhk') && <button className="sizes-toggle" type="button" aria-pressed={sizes}
+        onClick={() => setSizes(!sizes)}>{sizes ? 'Show plan' : 'Room sizes'}</button>}
+      {sizes ? <RoomSizes floor={floor}/> : <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
+        <DrawingScene preview floor={floor} units="metric" showLabels={false} showDimensions={false} />
+      </svg>}
     </div>
   );
 }
 
-function CapabilitiesSection() {
-  return (
-    <section className="home-section" id="capabilities" aria-labelledby="capabilities-heading">
-      <div className="home-section-header">
-        <div>
-          <span className="section-kicker">CAPABILITIES</span>
-          <h2 id="capabilities-heading">Everything needed for a 2D plan</h2>
-        </div>
+function PlanIndex({ onNew }) {
+  const plans = useMemo(() => starters.slice(1).map(([id, name, description]) => {
+    const floor = starterFloor(id);
+    return { id, name, description, floor, area: formatArea(floorTotalArea(floor), 'metric') };
+  }), []);
+  const [selection, select] = useState(0);
+  const plan = plans[selection];
+  const [style,setStyle] = useState('classic');
+  const apartment = plan.id.endsWith('bhk');
+  const selected = layoutId(plan.id,style);
+  const floor = useMemo(()=>selected===plan.id ? plan.floor : starterFloor(selected),[selected,plan]);
+  return <Reveal className="home-section" id="templates" aria-labelledby="templates-heading">
+    <h2 id="templates-heading">Pick a floor plan.</h2>
+    <div className="catalogue">
+      <div className="catalogue-list">
+        {plans.map(({id, name, area}, i) => <button key={id} aria-pressed={i === selection}
+          onClick={() => select(i)}>
+          {name}<span>{id.endsWith('bhk') ? '3 layouts' : area}</span>
+        </button>)}
       </div>
-      <div className="capabilities-grid">
-        <article className="capability-cell">
-          <div className="capability-schematic" aria-hidden="true">
-            <svg width="160" height="46" viewBox="0 0 160 46" fill="none">
-              <path d="M18 36V12H142V36" stroke="#334155" strokeWidth="5" strokeLinecap="square" />
-              <path d="M82 12V36" stroke="#334155" strokeWidth="5" />
-              <line x1="18" y1="6" x2="142" y2="6" stroke="#2563eb" strokeWidth="1.2" />
-              <circle cx="18" cy="12" r="3" fill="#fff" stroke="#2563eb" strokeWidth="1.5" />
-              <circle cx="82" cy="12" r="3" fill="#fff" stroke="#2563eb" strokeWidth="1.5" />
-              <circle cx="142" cy="12" r="3" fill="#fff" stroke="#2563eb" strokeWidth="1.5" />
-            </svg>
-          </div>
-          <span className="capability-num">01 / WALLS</span>
-          <h3>Connected geometry</h3>
-          <p>Auto-healing L &amp; T junctions with live area calculation.</p>
-        </article>
-
-        <article className="capability-cell">
-          <div className="capability-schematic" aria-hidden="true">
-            <svg width="160" height="46" viewBox="0 0 160 46" fill="none">
-              <path d="M14 34H58M102 34H146" stroke="#334155" strokeWidth="6" />
-              <line x1="58" y1="34" x2="58" y2="8" stroke="#2563eb" strokeWidth="2.2" />
-              <path d="M58 8A26 26 0 0 1 84 34" stroke="#2563eb" strokeWidth="1.3" strokeDasharray="3 2" />
-            </svg>
-          </div>
-          <span className="capability-num">02 / OPENINGS</span>
-          <h3>Doors &amp; windows</h3>
-          <p>Snap onto walls with hinge side, swing arc, and overlap checks.</p>
-        </article>
-
-        <article className="capability-cell">
-          <div className="capability-schematic" aria-hidden="true">
-            <svg width="160" height="46" viewBox="0 0 160 46" fill="none">
-              <rect x="30" y="10" width="46" height="26" rx="2" fill="#eff6ff" stroke="#2563eb" strokeWidth="1.5" />
-              <rect x="36" y="14" width="34" height="17" fill="#fff" stroke="#334155" strokeWidth="1.2" />
-              <rect x="92" y="10" width="38" height="26" rx="2" fill="#f8fafc" stroke="#334155" strokeWidth="1.4" />
-              <line x1="92" y1="19" x2="130" y2="19" stroke="#94a3b8" strokeWidth="1" />
-              <line x1="92" y1="28" x2="130" y2="28" stroke="#94a3b8" strokeWidth="1" />
-            </svg>
-          </div>
-          <span className="capability-num">03 / FURNISH</span>
-          <h3>Catalog &amp; budget</h3>
-          <p>130+ top-down symbols, multi-floor layers, and CSV schedules.</p>
-        </article>
-
-        <article className="capability-cell">
-          <div className="capability-schematic" aria-hidden="true">
-            <svg width="160" height="46" viewBox="0 0 160 46" fill="none">
-              <rect x="38" y="6" width="84" height="34" rx="2" fill="#fff" stroke="#334155" strokeWidth="1.5" />
-              <rect x="46" y="12" width="48" height="22" stroke="#94a3b8" strokeWidth="1" />
-              <path d="M100 14H114M100 19H114M100 29H114" stroke="#2563eb" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-          </div>
-          <span className="capability-num">04 / EXPORT</span>
-          <h3>True-scale output</h3>
-          <p>Vector PDF (1:20–1:100), SVG, high-DPI PNG, and JSON.</p>
-        </article>
+      <div className="catalogue-preview">
+        <i data-perch="templates"/>
+        {apartment && <StylePicker style={style} onChange={setStyle}/>}
+        <TemplatePreview key={selected} id={selected} floor={floor}/>
+        {apartment && <div className="layout-note">
+          <strong><PlanArea floor={floor}/></strong>
+          {apartmentDescription(plan.id,style,plan.description)}
+        </div>}
+        <button className="button primary" onClick={() => onNew(selected)}>
+          Use {plan.id.endsWith('bhk') ? plan.name : plan.name.toLowerCase()} <ArrowUpRight size={20}/>
+        </button>
       </div>
-    </section>
-  );
+    </div>
+  </Reveal>;
 }
 
 export function ProjectHome({
@@ -366,40 +346,14 @@ export function ProjectHome({
       <section className="home-hero-band" id="overview" aria-labelledby="hero-heading">
         <div className="home-hero">
           <div className="hero-copy">
-            <span className="hero-eyebrow">2D FLOOR PLANNER</span>
-            <h1 id="hero-heading">Measured floor plans, drawn to scale.</h1>
-            <p className="hero-lead">
-              Sketch connected walls, place scaled furniture, estimate costs, and export vector PDFs — right in your browser.
-            </p>
+            <h1 id="hero-heading">Room to<br/> play.</h1>
+            <p className="hero-lead">A free 2D room planner. Draw your walls to scale and try a few layouts before you lift the sofa.</p>
             <div className="hero-actions">
-              <button type="button" className="button primary" onClick={() => onNew('blank')}>
-                <Plus size={17} />Start blank plan
-              </button>
-              <button type="button" className="button studio-dark" onClick={() => onQuickStart('apartment', 'Oak Street Apartment')}>
-                <Sparkles size={15} />Try 1-BR demo
-              </button>
-            </div>
-            <div className="hero-specs">
-              <div className="hero-spec-item">
-                <span>PRECISION</span>
-                <strong>Millimetre grid &amp; snap</strong>
-              </div>
-              <div className="hero-spec-item">
-                <span>CATALOG</span>
-                <strong>130+ top-down blocks</strong>
-              </div>
-              <div className="hero-spec-item">
-                <span>EXPORTS</span>
-                <strong>Scale PDF · SVG · PNG · CSV</strong>
-              </div>
-              <div className="hero-spec-item">
-                <span>STORAGE</span>
-                <strong>Private IndexedDB + offline</strong>
-              </div>
+              <button className="button primary" onClick={() => onNew('blank')}>Start planning <ArrowRight size={19}/></button>
+              <a href="#templates">Browse templates</a>
             </div>
           </div>
-
-          <HeroShowcase onTryDemo={() => onQuickStart('apartment', 'Oak Street Apartment')} />
+          <ApartmentPreview onOpen={() => onQuickStart('apartment', 'Oak Street Apartment')} />
         </div>
       </section>
 
@@ -424,11 +378,12 @@ export function ProjectHome({
           </section>
         )}
 
-        <section className="home-section project-library" id="projects" aria-labelledby="saved-heading">
+        <Reveal className="home-section project-library" id="projects" aria-labelledby="saved-heading">
           <div className="project-library-heading">
             <div className="project-library-title">
               <h2 id="saved-heading">Projects</h2>
-              {!loading && <span className="project-count">{projects.length}</span>}
+              {!loading && projects.length > 0 && <span className="project-count">{projects.length}</span>}
+              <i data-perch="projects"/>
             </div>
             {!!projects.length && (
               <label className="project-search">
@@ -447,13 +402,21 @@ export function ProjectHome({
 
           {!loading && !projects.length && (
             <div className="project-empty">
+
+              <svg className="loose-plans" viewBox="0 0 148 108" aria-hidden="true">
+                {[-12, 0, 11].map((angle,i) => <g key={angle} style={{'--tilt':angle+'deg'}}>
+                  <rect x="24" y="16" width="100" height="76" fill={i === 1 ? '#ffdb59' : '#fffef7'} stroke="currentColor" strokeWidth="2"/>
+                  <path d="M38 69V28H111V69H58M74 28V54H111M74 69V63" stroke="currentColor" strokeWidth="4" fill="none"/>
+                  <path d="M38 69V50A19 19 0 0 1 57 69M37 80H72M97 80H113" stroke="currentColor" fill="none"/>
+                </g>)}
+              </svg>
               <div className="project-empty-copy">
-                <h3>No saved projects yet</h3>
-                <p>Start a blank plan, choose a template below, or import a .planora.json file.</p>
+                <h3>No plans saved on this device.</h3>
+                <p>Start with a one-bedroom apartment or import a Planora file.</p>
               </div>
               <div className="button-row">
                 <button className="button" onClick={onImport}><FileUp size={15} />Import file</button>
-                <button className="button primary" onClick={() => onNew('apartment')}>Start from apartment</button>
+                <button className="button primary" onClick={() => onNew('apartment')}>Open apartment template</button>
               </div>
             </div>
           )}
@@ -510,43 +473,27 @@ export function ProjectHome({
               })}
             </div>
           )}
-        </section>
+          <svg className="footprints" viewBox="0 0 440 88" aria-hidden="true">
+            <defs>
+              <g id="planora-track" fill="#664c32">
+                <path d="M-7 5Q0-7 7 5Q11 14 0 11Q-11 14-7 5"/>
+                {[-9,-3,3,9].map(x => <ellipse key={x} cx={x} cy={Math.abs(x)-11} rx="2.5" ry="3.6"/>)}
+              </g>
+            </defs>
+            {[26,50,36,55,30,41,18].map((y,i) =>
+              <g key={i} transform={'translate('+(30+62*i)+' '+y+') rotate('+(116-9*i)+')'}>
+                <use href="#planora-track" style={{'--i':i}}/>
+              </g>)}
+          </svg>
+        </Reveal>
 
-        <section className="home-section" id="templates" aria-labelledby="templates-heading">
-          <div className="home-section-header">
-            <div>
-              <span className="section-kicker">TEMPLATES</span>
-              <h2 id="templates-heading">Start from a template</h2>
-              <p>Editable layouts ready to resize, furnish, and export.</p>
-            </div>
-          </div>
-          <div className="template-grid">
-            {TEMPLATE_CARDS.map(item => (
-              <button key={item.id} type="button" className="template-card" onClick={() => onNew(item.id)}>
-                <div style={{ position: 'relative', width: '100%' }}>
-                  <TemplatePreview id={item.id} />
-                  {item.id !== 'blank' && <span className="template-badge">{item.badge}</span>}
-                </div>
-                <div className="template-body">
-                  <div>
-                    <strong>{item.name}</strong>
-                    <small>{item.detail}</small>
-                  </div>
-                  <span className="template-arrow" aria-hidden="true"><ArrowUpRight size={15} /></span>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
+        <PlanIndex onNew={onNew}/>
 
-        <CapabilitiesSection />
+        <CapabilitiesSection onNew={onNew}/>
 
         <footer className="home-footer">
-          <div className="title-block-meta">
-            <span><strong>PLANORA</strong> // 2D FLOOR PLANNER</span>
-            <span>SCHEMA V1 · MM COORDINATES</span>
-            <span>STORAGE: LOCAL INDEXEDDB</span>
-          </div>
+          <a href="#overview">Planora <span>Back to top ↑</span></a>
+          <i data-perch="footer"/>
           <div className="legacy-section">
             <span>Older Planora backup?</span>
             <button className="button compact" onClick={onLegacy}>

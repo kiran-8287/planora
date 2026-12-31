@@ -140,7 +140,7 @@ export function roomAtPoint(floor: Floor, point: Point) {
   return floor.rooms.find((room) => pointInPolygon(point, room.points)) ?? null;
 }
 
-function innerRoomPoints(room: Room, floor?: Floor) {
+export function innerRoomPoints(room: Room, floor?: Floor) {
   const points = room.points;
   if (!floor?.walls.length || points.length < 3) return points;
   const direction = Math.sign(signedPolygonArea(points)) || 1;

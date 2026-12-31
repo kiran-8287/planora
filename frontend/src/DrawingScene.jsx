@@ -1,3 +1,5 @@
+import { FurnitureArt } from './FurnitureArt.jsx';
+import { Material, finish } from './Finishes.jsx';
 import React from 'react';
 import {
   floorBounds, formatArea, formatLength, openingPoint, pointInPolygon, polygonCenter, resolveDimension, roomArea,
@@ -78,7 +80,7 @@ function wallParts(wall, openings) {
       offsetPoint(start, axis, to, -half),
       offsetPoint(start, axis, to, half),
       offsetPoint(start, axis, from, half),
-    ], { fill: WALL, stroke: 'none' }, entity);
+    ], { fill: wall.color || WALL, stroke: 'none' }, entity);
   }
 
   const parts = [];
@@ -97,7 +99,7 @@ function openingParts(opening, wall, preview = false) {
   const center = openingPoint(wall, opening.offset);
   const axis = axisOf({ x: wall.x1, y: wall.y1 }, { x: wall.x2, y: wall.y2 });
   if (!axis) return [];
-  const color = preview ? '#2563eb' : INK;
+  const color = preview ? '#006858' : INK;
   const half = opening.width / 2;
   const edge = wall.thickness / 2;
   const entity = { kind: 'opening', id: opening.id };
@@ -146,7 +148,7 @@ function itemParts(item) {
   const sin = Math.sin(angle);
   const weight = Math.max(8, Math.min(15, Math.min(width, depth) * 0.035));
   const entity = { kind: 'item', id: item.id };
-  const baseFill = tint(item.color);
+  const baseFill = item.texture ? item.color : tint(item.color);
   const style = { strokeWidth: weight };
   const pieces = [];
 
@@ -173,7 +175,7 @@ function itemParts(item) {
     pieces.push(circle(world(rx, ry), size * Math.min(width, depth), { ...style, fill }, entity));
   }
 
-  const name = (item.name ?? '').toLowerCase();
+  const name = (item.variant ?? item.name ?? '').toLowerCase();
   const type = /toilet/.test(name) ? 'toilet'
     : /oven.*hob/.test(name) ? 'stove'
       : /round coffee table/.test(name) ? 'round_table'
@@ -252,7 +254,7 @@ function itemParts(item) {
       round(0.5, 0.5, 0.36, WHITE);
     }
   } else if (/dining.*table/.test(type)) {
-    for (const left of [0.18, 0.58]) {
+    for (const left of (/table for six/.test(name) ? [0.07, 0.39, 0.71] : [0.18, 0.58])) {
       box(left, 0, left + 0.22, 0.22, WHITE);
       box(left, 0.78, left + 0.22, 1, WHITE);
     }
@@ -398,8 +400,9 @@ function itemParts(item) {
 function roomLabelCenter(room, original, items) {
   if (Number.isFinite(room.labelX) && Number.isFinite(room.labelY)) return { x: room.labelX, y: room.labelY };
   const points = room.points;
+  const padding = Math.max(180,room.name.length * 55);
   const occupied = (point) => items.some((item) => !item.hidden
-    && point.x > item.x - 180 && point.x < item.x + item.width + 180
+    && point.x > item.x - padding && point.x < item.x + item.width + padding
     && point.y > item.y - 140 && point.y < item.y + item.depth + 140);
   if (pointInPolygon(original, points) && !occupied(original)) return original;
   const xs = points.map((point) => point.x);
@@ -410,7 +413,7 @@ function roomLabelCenter(room, original, items) {
   const height = Math.max(...ys) - minY;
   let best = null;
   for (let dx = 2; dx <= 6; dx += 1) {
-    for (let dy = 2; dy <= 6; dy += 1) {
+    for (let dy = 1; dy <= 7; dy += .5) {
       const candidate = { x: minX + width * dx / 8, y: minY + height * dy / 8 };
       if (!pointInPolygon(candidate, points) || occupied(candidate)) continue;
       const distance = Math.hypot(candidate.x - original.x, candidate.y - original.y);
@@ -456,7 +459,7 @@ function dimensionParts(dimension, units, opts = {}) {
 
 export function drawingPrimitives(floor, {
   units = 'metric', showDimensions = true, showLabels = true, showFurniture = true,
-  showAreas = false, translucentRooms = false, precision,
+  showAreas = false, translucentRooms = false, precision, illustrated = false,
 } = {}) {
   if (!floor) return [];
   const rooms = (floor.rooms ?? []).filter((room) => room.points.length >= 3);
@@ -467,12 +470,12 @@ export function drawingPrimitives(floor, {
 
   for (const room of rooms) {
     parts.push(polygon(room.points, {
-      fill: tint(room.color, 0.10), fillOpacity: translucentRooms ? 0.68 : undefined,
+      fill: room.texture && room.color ? room.color : tint(room.color, 0.10), fillOpacity: translucentRooms ? 0.68 : undefined,
       stroke: room.closed === false ? '#94a3b8' : 'none',
       strokeDasharray: room.closed === false ? '45 32' : undefined,
     }, { kind: 'room', id: room.id }));
   }
-  if (showFurniture) {
+  if (showFurniture && !illustrated) {
     for (const item of items) {
       if (!item.hidden) parts.push(...itemParts(item));
     }
@@ -568,12 +571,46 @@ function Primitives({ parts, interactive = false }) {
   ))}</>;
 }
 
-export const DrawingScene = React.memo(function DrawingScene({ floor, interactive = false, ...options }) {
-  return <g><Primitives parts={drawingPrimitives(floor, options)} interactive={interactive} /></g>;
+function Surface({part, entity, interactive}) {
+  const id = React.useId();
+  const wall = part.entity.kind === 'wall';
+  const {color,texture} = finish(part.entity.kind, entity);
+  const attrs = { ...part.attrs, fill: texture === 'plain' ? color : 'url(#'+id+')', fillOpacity:1 };
+  if (wall) Object.assign(attrs,{stroke:'#172418',strokeOpacity:.24,strokeWidth:9});
+  return <>
+    {texture !== 'plain' && <defs><Material id={id} texture={texture} color={color}/></defs>}
+    <Primitive part={{...part,attrs}} interactive={interactive}/>
+  </>;
+}
+
+export const DrawingScene = React.memo(function DrawingScene({ floor, interactive = false, furnished = true, preview = false, ...options }) {
+  const shadow = React.useId();
+  const filter = preview ? undefined : 'url(#'+shadow+')';
+  if (!furnished) return <g><Primitives parts={drawingPrimitives(floor, options)} interactive={interactive} /></g>;
+  const parts = drawingPrimitives(floor, {...options, illustrated:true});
+  const entities = new Map([...floor.rooms,...floor.walls].map(entity=>[entity.id,entity]));
+  const floors = [], walls = [], details = [];
+  parts.forEach((part,index) => {
+    const kind = part.entity?.kind;
+    if (part.type === 'polygon' && (kind === 'room' || kind === 'wall')) {
+      (kind === 'room' ? floors : walls).push(<Surface key={index} part={part} entity={entities.get(part.entity.id)} interactive={interactive}/>);
+    } else details.push(part);
+  });
+  return <g>
+    {!preview && <defs><filter id={shadow} x="-30%" y="-30%" width="160%" height="160%" colorInterpolationFilters="sRGB">
+      <feDropShadow dx="20" dy="36" stdDeviation="23" floodColor="#442c17" floodOpacity=".29"/>
+    </filter></defs>}
+    {floors}
+    {options.showFurniture !== false && <g filter={filter}>
+      {floor.items.filter(item=>!item.hidden).map(item=><FurnitureArt key={item.id} item={item} interactive={interactive} preview={preview}/>)}
+    </g>}
+    <g filter={filter}>{walls}</g>
+    <Primitives parts={details} interactive={interactive}/>
+  </g>;
 });
 
 export function FurnitureSymbol({ item }) {
-  return <g><Primitives parts={itemParts(item)} /></g>;
+  return <FurnitureArt item={item}/>;
 }
 
 export function OpeningSymbol({ opening, wall }) {

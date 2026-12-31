@@ -14,8 +14,14 @@ export { normalizeProject } from './migration.ts';
 
 export type Units = 'metric' | 'imperial';
 export type Point = { x: number; y: number };
-export type Wall = { id: string; x1: number; y1: number; x2: number; y2: number; thickness: number };
-export type Room = { id: string; name: string; points: Point[]; color?: string; closed?: boolean; labelX?: number; labelY?: number };
+export const FINISHES = ['plain', 'oak', 'parquet', 'tile', 'check', 'linen', 'stone', 'brick', 'stripe'] as const;
+type Finish = typeof FINISHES[number];
+function finishFields(draft: { texture?: Finish }) {
+  return draft.texture && FINISHES.includes(draft.texture) ? { texture: draft.texture } : {};
+}
+
+export type Wall = { height?: number; color?: string; texture?: Finish; id: string; x1: number; y1: number; x2: number; y2: number; thickness: number };
+export type Room = { texture?: Finish; id: string; name: string; points: Point[]; color?: string; closed?: boolean; labelX?: number; labelY?: number };
 export type TextNote = { id: string; text: string; x: number; y: number; fontSize: number; color: string };
 export type Opening = {
   id: string;
@@ -27,6 +33,7 @@ export type Opening = {
   swing?: 'inward' | 'outward';
 };
 export type Item = {
+  variant?: string;
   id: string;
   type: string;
   name: string;
@@ -35,6 +42,7 @@ export type Item = {
   width: number;
   depth: number;
   rotation: number;
+  texture?: Finish;
   color: string;
   flipX?: boolean;
   elevation?: number;
@@ -93,7 +101,7 @@ export type Project = {
   };
 };
 type WallDraft = Omit<Wall, 'id' | 'thickness'> & Partial<Pick<Wall, 'id' | 'thickness'>>;
-type RoomDraft = { id?: string; name?: string; color?: string; points: Point[]; thickness?: number; closed?: boolean; labelX?: number; labelY?: number };
+type RoomDraft = { texture?: Finish; id?: string; name?: string; color?: string; points: Point[]; thickness?: number; closed?: boolean; labelX?: number; labelY?: number };
 type ItemDraft = Pick<Item, 'type' | 'name' | 'x' | 'y' | 'width' | 'depth'> & Partial<Item>;
 type OpeningDraft = Omit<Opening, 'id'> & Partial<Pick<Opening, 'id'>>;
 type DimensionDraft = Omit<Dimension, 'id'> & Partial<Pick<Dimension, 'id'>>;
@@ -176,6 +184,9 @@ export function validateWall(draft: WallDraft): Wall {
     id: validId(draft.id) ? draft.id! : id(),
     x1: coordinate(draft.x1), y1: coordinate(draft.y1),
     x2: coordinate(draft.x2), y2: coordinate(draft.y2),
+    ...finishFields(draft),
+    ...(draft.color ? { color: modelColor(draft.color) } : {}),
+    ...(draft.height != null ? {height:modelLength(draft.height,'Wall height',100,30000)} : {}),
     thickness: modelLength(draft.thickness ?? DEFAULT_WALL_THICKNESS, 'Wall thickness', 20, 2000),
   };
   if (wallLength(wall) < 25) throw new Error('A wall needs at least 25 mm between its endpoints.');
@@ -295,7 +306,7 @@ function reconcileRooms(floor: Floor): Floor {
     const likelyIndex = unmatched.findIndex((room) => pointInPolygon(center, room.points, false) ||
       pointInPolygon(polygonCenter(room.points), points, false));
     const previous = likelyIndex < 0 ? null : unmatched.splice(likelyIndex, 1)[0];
-    return { id: previous?.id ?? id(), name: previous?.name ?? 'Room', points, color: previous?.color };
+    return { id: previous?.id ?? id(), name: previous?.name ?? 'Room', points, ...finishFields(previous ?? {}), color: previous?.color };
   });
 
   const remaining = unmatched.filter((room) => !faces.some((points) => pointInPolygon(polygonCenter(room.points), points, false)))
@@ -324,6 +335,7 @@ export function validateRoom(draft: RoomDraft): Room {
     id: validId(draft.id) ? draft.id! : id(),
     name: modelName(draft.name, 'Room'),
     points,
+    ...finishFields(draft),
     ...(draft.color ? { color: modelColor(draft.color) } : {}),
     ...(typeof draft.closed === 'boolean' ? { closed: draft.closed } : {}),
     ...(typeof draft.labelX === 'number' && Number.isFinite(draft.labelX)
@@ -407,11 +419,13 @@ export function validateItem(floor: Floor, draft: ItemDraft, autoAssign = false)
   const item: Item = {
     id: validId(draft.id) ? draft.id! : id(),
     type: modelName(draft.type, 'item'),
+    ...(typeof draft.variant === 'string' ? { variant: modelName(draft.variant, draft.name) } : {}),
     name: modelName(draft.name, 'Furniture'),
     x: coordinate(draft.x, 'X position'), y: coordinate(draft.y, 'Y position'),
     width: modelLength(draft.width, 'Width', 10),
     depth: modelLength(draft.depth, 'Depth', 10),
     rotation: modelAngle(draft.rotation ?? 0),
+    ...finishFields(draft),
     color: modelColor(draft.color),
     ...(typeof draft.flipX === 'boolean' ? { flipX: draft.flipX } : {}),
     ...(typeof draft.locked === 'boolean' ? { locked: draft.locked } : {}),
@@ -785,6 +799,7 @@ export function updateEntity(floor: Floor, kind: EntityKind, entityId: string, p
     if (item.locked && transform.some((key) => key in patch)) throw new Error('Unlock this item before changing its position or size.');
     const moved = ['x', 'y'].some((key) => key in patch);
     const next = { ...item, ...patch, id: item.id };
+    if (patch.name && !item.variant) next.variant = item.name;
     if (Object.hasOwn(patch, 'roomId')) next.roomAssignment = patch.roomAssignment ?? 'manual';
     if ((moved || patch.roomAssignment === 'auto') && !Object.hasOwn(patch, 'roomId') && next.roomAssignment !== 'manual') {
       next.roomId = roomAtPoint(floor, itemCenter(next))?.id ?? null;

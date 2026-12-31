@@ -27,11 +27,11 @@ export function zoomAt(camera, position, scale, target = position) {
   return { x: target.x - world.x * next, y: target.y - world.y * next, scale: next };
 }
 
-export function fitCamera(bounds, size, isometric = false) {
+export function fitCamera(bounds, size) {
   const sidePadding = Math.min(64, size.width / 10);
   const topPadding = Math.min(64, size.height / 10);
-  const width = (isometric ? 0.866 * (bounds.width + bounds.height) : bounds.width) || 1;
-  const height = (isometric ? 0.46 * (bounds.width + bounds.height) : bounds.height) || 1;
+  const width = bounds.width || 1;
+  const height = bounds.height || 1;
   const availableWidth = Math.max(50, size.width - RULER_SIZE - sidePadding * 2);
   const availableHeight = Math.max(50, size.height - RULER_SIZE - topPadding * 2);
   const scale = clamp(Math.min(availableWidth / width, availableHeight / height, 0.35),
