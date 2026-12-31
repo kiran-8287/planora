@@ -1,3 +1,4 @@
+import { IssueMarks } from './LayoutReview.jsx';
 import { checkPlacement } from './planner/placement.ts';
 import React, {
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
@@ -159,7 +160,7 @@ function DraftOverlay({ invalid, draft, tape, hover, tool, polygonPoints, scale,
 }
 
 export default function PlanCanvas({
-  project, floor: currentFloor, referenceFloor = null, tool = 'select', placement = null,
+  review, reviewControls, project, floor: currentFloor, referenceFloor = null, tool = 'select', placement = null,
   selection = [], onSelectionChange, onCommit, onToolChange, onStatus,
   furnished = true, grid = true, snap = true, gridStep = 100, cameraAction,
   showMinimap = false, showAreas = false, onToggleSnap, onToggleAreas,
@@ -979,6 +980,8 @@ export default function PlanCanvas({
                   <line x1={startView.x} y1={draft.guides.y} x2={endView.x} y2={draft.guides.y}
                     stroke={ACCENT} strokeWidth={1 / camera.scale} strokeDasharray={String(5 / camera.scale)} pointerEvents="none" />
                 )}
+                {review?.local.length > 0 && tool === 'select' && !draft &&
+                  <IssueMarks floor={floor} local={review.local} current={review.current} repair={review.repair} scale={camera.scale}/>}
                 {tool === 'select' && (
                   <PlanSelection floor={renderedFloor} selection={selection} scale={camera.scale} units={units} precision={precision} />
                 )}
@@ -991,6 +994,7 @@ export default function PlanCanvas({
         {showMinimap && (
           <PlanMinimap floor={floor} bounds={bounds} viewport={viewport} onNavigate={(at) => at ? focusPoint(at) : fit()} />
         )}
+        {!draft && reviewControls}
         {placementProblem ? <div className="plan-placement-error">{placementProblem}</div>
           : tool !== 'select' && <div key={hint} className="plan-tool-hint" aria-hidden="true">{hint}</div>}
       </div>

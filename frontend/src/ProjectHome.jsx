@@ -1,3 +1,4 @@
+import { ProjectIssues } from './LayoutReview.jsx';
 import { Reveal, CapabilitiesSection } from './Workshop.jsx';
 import ApartmentPreview from './ApartmentPreview.jsx';
 import React, { useMemo, useState } from 'react';
@@ -448,6 +449,7 @@ export function ProjectHome({
                   <article className="project-card" key={project.id}>
                     <button className="project-preview" onClick={() => onOpen(project)} aria-label={'Open ' + project.name}>
                       <ProjectPreview project={project} />
+                      <ProjectIssues project={project} />
                     </button>
                     <div className="project-card-body">
                       <div className="project-card-title-row">

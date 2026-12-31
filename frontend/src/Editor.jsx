@@ -1,3 +1,4 @@
+import { useLayoutReview, ReviewControls } from './LayoutReview.jsx';
 import { checkPlacement } from './planner/placement.ts';
 import './Studio.css';
 import React, { useEffect, useState } from 'react';
@@ -151,6 +152,7 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
 
   const [panelTab, setPanelTab] = useState('design');
   const [isometric, setIsometric] = useState(false);
+  const review = useLayoutReview(project, floor, !isometric && tool === 'select');
   const [showReference, setShowReference] = useState(false);
   const [furnished, setFurnished] = useState(true);
   const [showAreas, setShowAreas] = useState(false);
@@ -215,6 +217,18 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
       ...level, [collection]: level[collection].map(entity =>
         selected.has(entity.id) ? {...entity, ...changes} : entity)
     }));
+  }
+
+  function applyRepair(repair, source) {
+    run(() => {
+      changeFloor(repair.label, level => {
+        if (level !== source) throw new Error('The layout changed. Review this issue again.');
+        return repair.next;
+      });
+      review.setChosen(null);
+      setSelection([]);
+      notify('Fix applied. Use Undo to restore the previous layout.');
+    });
   }
 
   function switchFloor(floorId) {
@@ -591,7 +605,15 @@ export default function Editor({ workspace, notify, onHome, onCopy }) {
           placement={placement} onPlace={choosePlacement} favorites={favorites} onFavorite={changeFavorite} onClose={() => showPanel("left", false)} />
       </aside>
       <section className="drawing-region" aria-label="Drawing workspace">
-        <PlanCanvas furnished={furnished} project={project} floor={floor} referenceFloor={referenceFloor || null} tool={tool} placement={placement}
+        <PlanCanvas review={review} reviewControls={tool === 'select' && !isometric &&
+          <ReviewControls review={review} onApply={applyRepair}
+            onNavigate={(level,point) => {
+              switchFloor(level.id);
+              setSelection([]);
+              camera('focus', point);
+            }}
+            onEdit={ref => { selectEntity(ref); showPanel('right',true); }} />}
+          furnished={furnished} project={project} floor={floor} referenceFloor={referenceFloor || null} tool={tool} placement={placement}
           selection={refs.map(({ kind, id: entityId }) => ({ kind, id: entityId }))} onSelectionChange={acceptSelection}
           onToolChange={chooseTool} onCommit={(nextFloor, label) => changeFloor(label, () => nextFloor, nextFloor.id)}
           onStatus={(message, type) => { if (typeof message === 'string') notify(message, type); }}
