@@ -79,6 +79,36 @@ Current projects are stored in the browser's IndexedDB on that device; the backe
 
 The API on port 5050 supports importing layouts from the older application. Keep it on loopback unless you configure authorization and allowed origins for a trusted environment.
 
+## Deploy to Vercel
+
+The repository includes a root-level `vercel.json` for deploying the Vite frontend. It installs the frontend dependencies, builds `frontend/dist`, and rewrites app routes to the frontend entry point. The legacy Express API is not deployed by this configuration; current projects continue to save in the browser's IndexedDB on each device.
+
+### Deploy from the Vercel dashboard
+
+1. Push this repository to GitHub, GitLab, or Bitbucket.
+2. In Vercel, choose **Add New → Project**, import the repository, and leave **Root Directory** set to the repository root.
+3. Vercel should detect the `vercel.json` settings. If it asks for build settings, use:
+   - **Framework Preset:** Other
+   - **Install Command:** `npm ci --prefix frontend`
+   - **Build Command:** `npm run build --prefix frontend`
+   - **Output Directory:** `frontend/dist`
+4. Choose **Deploy**. Later pushes to the connected production branch deploy automatically; other branches get preview deployments.
+
+### Deploy with the Vercel CLI
+
+From the repository root, run:
+
+```sh
+npx vercel
+npx vercel --prod
+```
+
+The first command links the project and creates a preview deployment. The second publishes the production deployment.
+
+### Project data and the legacy API
+
+Saved projects remain local to the browser and device. Use **Planora JSON** export/import to move a project between devices. The old `/api/layouts` import endpoint is not hosted by this static deployment, so importing server-stored legacy layouts requires deploying that API separately on a persistent, secured Node.js service and configuring the frontend to use it.
+
 ## Checks
 
 Run backend and frontend tests, including the frontend typecheck:
