@@ -1,3 +1,4 @@
+import { suggestRepair } from './review.ts';
 import { checkPlacement, scanFloor } from './placement.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -514,4 +515,44 @@ test('a simultaneous group move may reuse space vacated in the same edit', () =>
   const floor = addItem(addItem(room,itemDraft(200,200)),itemDraft(2200,200));
   const shifted = floor.items.reduce((f,item) => updateEntity(f,'item',item.id,{x:item.x+2000}),floor);
   checkPlacement(floor,shifted);
+});
+
+test('review collects independent issues and fixes just one without touching saved data', () => {
+  let floor = addItem(createFloor(),itemDraft(0,0));
+  floor = addItem(floor,{...itemDraft(1900,0),locked:true});
+  floor = addItem(floor,itemDraft(0,4000));
+  floor = addItem(floor,itemDraft(1800,4000));
+  const snapshot = JSON.stringify(floor);
+  const issues = scanFloor(floor);
+  assert.equal(issues.length,2);
+  const fix = suggestRepair(floor,issues[0]);
+  assert.equal(JSON.stringify(floor),snapshot);
+  assert.equal(fix.original.id,floor.items[0].id);
+  assert.deepEqual(fix.next.items.slice(1),floor.items.slice(1));
+  assert.deepEqual(scanFloor(fix.next),issues.slice(1));
+  const grouped = updateEntity(floor,'item',floor.items[0].id,{groupId:'group'});
+  assert.equal(suggestRepair(grouped,scanFloor(grouped)[0]),null);
+});
+
+test('review protects structural walls and linked elements, allowing isolated spur removal', () => {
+  const room = addRoom(createFloor(),roomDraft(0,0,5000,4000));
+  const floor = addItem(room,{...itemDraft(500,400),locked:true});
+  const spur = addWall(floor,{x1:1300,y1:0,x2:1300,y2:1500});
+  const fix = suggestRepair(spur,scanFloor(spur).find(i=>i.message.includes('overlaps a wall')));
+  assert.equal(fix.next.rooms,spur.rooms);
+  assert.equal(fix.next.items,spur.items);
+  assert.deepEqual(scanFloor(fix.next),scanFloor(floor));
+  const divider = addWall(floor,{x1:1300,y1:0,x2:1300,y2:4000});
+  assert.equal(suggestRepair(divider,scanFloor(divider).find(i=>i.message.includes('overlaps a wall'))),null);
+});
+
+test('saved crossing reported once and blocked swing preview changes only the door', () => {
+  const walls = addWall(createFloor(),{x1:0,y1:0,x2:2000,y2:0});
+  const cross = addWall(createFloor(),{x1:900,y1:-800,x2:900,y2:1000});
+  const legacy = {...walls,walls:[...walls.walls,...cross.walls]};
+  assert.equal(scanFloor(legacy).length,1);
+  const floor = addItem(addOpening(walls,{type:'door',wallId:walls.walls[0].id,width:900,offset:1000}),itemDraft(0,200));
+  const fix = suggestRepair(floor,scanFloor(floor)[0]);
+  assert.equal(fix.next.items,floor.items);
+  assert.deepEqual(scanFloor(fix.next),[]);
 });
