@@ -4,6 +4,8 @@
 
 Planora is a browser-based room planner for drawing measured floor plans, trying furniture layouts, and comparing a flat plan with furnished and isometric views. Build a room from scratch or start from a template; dimensions and room areas update as the plan changes.
 
+**[Open the live demo](https://planora2d.vercel.app/)** · **[Watch the launch video](./marketing/assets/launch-video.mp4)**
+
 ![Planora's landing page with an interactive furnished apartment preview](./marketing/screenshots/01-home-hero.png)
 
 ## Product tour
