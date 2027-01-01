@@ -81,18 +81,14 @@ The API on port 5050 supports importing layouts from the older application. Keep
 
 ## Deploy to Vercel
 
-The repository includes a root-level `vercel.json` for deploying the Vite frontend. It installs the frontend dependencies, builds `frontend/dist`, and rewrites app routes to the frontend entry point. The legacy Express API is not deployed by this configuration; current projects continue to save in the browser's IndexedDB on each device.
+The repository includes a root-level `vercel.json` for Vercel Services. It deploys the Vite frontend as the public `frontend` service at `/`. The Express legacy API stays local and is not exposed on Vercel. No service binding is needed because the deployed frontend does not call another deployed service. Current projects continue to save in the browser's IndexedDB on each device.
 
 ### Deploy from the Vercel dashboard
 
 1. Push this repository to GitHub, GitLab, or Bitbucket.
-2. In Vercel, choose **Add New → Project**, import the repository, and leave **Root Directory** set to the repository root.
-3. Vercel should detect the `vercel.json` settings. If it asks for build settings, use:
-   - **Framework Preset:** Other
-   - **Install Command:** `npm ci --prefix frontend`
-   - **Build Command:** `npm run build --prefix frontend`
-   - **Output Directory:** `frontend/dist`
-4. Choose **Deploy**. Later pushes to the connected production branch deploy automatically; other branches get preview deployments.
+2. In Vercel, choose **Add New → Project**, import the repository, and keep **Root Directory** set to `./`.
+3. Choose **Import multi-service project**. Vercel reads the root `vercel.json`; it defines one service named `frontend`, built from `frontend/` and routed publicly at `/`.
+4. Choose **Deploy**. No environment variables are required. Later pushes to the connected production branch deploy automatically; other branches get preview deployments.
 
 ### Deploy with the Vercel CLI
 
@@ -107,7 +103,7 @@ The first command links the project and creates a preview deployment. The second
 
 ### Project data and the legacy API
 
-Saved projects remain local to the browser and device. Use **Planora JSON** export/import to move a project between devices. The old `/api/layouts` import endpoint is not hosted by this static deployment, so importing server-stored legacy layouts requires deploying that API separately on a persistent, secured Node.js service and configuring the frontend to use it.
+Saved projects remain local to the browser and device. Use **Planora JSON** export/import to move a project between devices. The old `/api/layouts` server import endpoint is intentionally not routed on Vercel. Its current implementation writes JSON files to local disk, so it needs persistent storage and an authentication design before it can be deployed as a public API.
 
 ## Checks
 

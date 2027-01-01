@@ -217,12 +217,12 @@ export function LegacyDialog({ local, onClose, onImport }) {
         </ul>
       ) : <p className="muted">No earlier designs found in this browser.</p>}
       <div className="dialog-actions">
-        <button className="button" disabled={loading} onClick={async () => {
+        {import.meta.env.DEV && <button className="button" disabled={loading} onClick={async () => {
           setLoading(true); setError('');
           try { setServer(await readLegacyServerProjects()); }
           catch (problem) { setError(problem.message); }
           finally { setLoading(false); }
-        }}>{loading ? 'Checking…' : 'Check local server'}</button>
+        }}>{loading ? 'Checking…' : 'Check local server'}</button>}
         {records.length > 1 && <button className="button primary" onClick={() => onImport(records)}>Import all</button>}
       </div>
     </Modal>
